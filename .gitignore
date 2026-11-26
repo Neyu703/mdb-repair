@@ -1,0 +1,6 @@
+# never commit real databases or their logs
+*.mdb
+*.accdb
+*.ldb
+*.laccdb
+*.log
