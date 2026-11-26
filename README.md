@@ -4,9 +4,9 @@ Rettet Access-Datenbanken (`.mdb`, `.accdb`), die Access nicht mehr öffnet, etw
 
 ## Web-App
 
-Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) liest lokale Tabellen, Spaltennamen und die Zeilenzahl aus dem Tabellenkopf. Sie prüft bei `STOERUNG` zusätzlich, ob die Spalte `ID` vorhanden ist. Indizes und einzelne Datensätze werden dabei nicht überprüft. Die Datei wird weder hochgeladen noch verändert. Auf derselben Seite kann man das Windows-Reparaturskript herunterladen.
+Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) liest jede Zeile jeder Tabelle und meldet, ob alles lesbar ist. Sie zählt außerdem, was die Reparatur nicht übernimmt: Abfragen, Formulare, Berichte, Makros, VBA-Module und Beziehungen, gelesen aus `MSysObjects` und `MSysRelationships`. Bei `STOERUNG` prüft sie, ob die Spalte `ID` für den Index `Id` vorhanden ist. Indizes selbst kann sie nicht prüfen. Die Datei wird weder hochgeladen noch verändert, gelesen wird in einem Web Worker. Auf derselben Seite kann man das Windows-Reparaturskript herunterladen.
 
-Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm dev` ausführen. `pnpm test` prüft die Diagnoselogik und den Zustand der Anwendung. `pnpm build` legt die statische Seite mitsamt Skript unter `dist/` ab. GitHub Actions veröffentlicht diesen Ordner über Pages.
+Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm dev` ausführen. `pnpm test` prüft Diagnose, Zustand und Oberfläche, unter anderem gegen die synthetische Testdatenbank `src/core/__fixtures__/sample.mdb` (neu bauen mit `scripts/make-fixture.ps1`, braucht Access unter Windows). `pnpm build` legt die statische Seite mitsamt Skript unter `dist/` ab. GitHub Actions testet, baut und veröffentlicht diesen Ordner über Pages. Styling kommt aus [`react-lib`](https://github.com/Neyu703/React-Lib).
 
 ## Benutzung
 

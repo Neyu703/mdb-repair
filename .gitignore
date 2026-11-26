@@ -7,3 +7,5 @@
 node_modules/
 dist/
 coverage/
+# synthetic test database built by scripts/make-fixture.ps1
+!src/core/__fixtures__/sample.mdb

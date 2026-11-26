@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
@@ -13,8 +14,12 @@ export default defineConfig({
   },
   plugins: [react()],
   test: {
+    // The app always runs mdb-reader's browser build (with the buffer polyfill); Node would pick its node build
+    alias: [{ find: /^mdb-reader$/, replacement: fileURLToPath(new URL("./node_modules/mdb-reader/lib/browser/index.js", import.meta.url)) }],
+    setupFiles: ["src/setupTests.ts"],
     coverage: {
-      include: ["src/core/diagnosis.ts", "src/core/validateFile.ts", "src/store/diagnosis.ts"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: ["src/**/*.test.{ts,tsx}", "src/**/__fixtures__/**", "src/setupTests.ts", "src/main.tsx", "src/**/*.d.ts"],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
     },
   },

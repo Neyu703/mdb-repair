@@ -1,0 +1,80 @@
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+.report {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.verdict,
+.lost {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+}
+
+.note {
+    @include footnote;
+}
+
+.nextStep {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--tint) 10%, transparent);
+
+    :global(.button) {
+        text-decoration: none;
+    }
+}
+
+.tablesHeading {
+    @include headline;
+}
+
+.tables {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.table {
+    border-top: 1px solid var(--separator);
+
+    summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        min-height: var(--tap-target);
+        padding-block: 8px;
+        cursor: pointer;
+    }
+}
+
+.tableName {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tableRows {
+    @include footnote;
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.tableError {
+    color: var(--red);
+}
+
+.columns {
+    @include footnote;
+    padding-bottom: 8px;
+    overflow-wrap: anywhere;
+}
