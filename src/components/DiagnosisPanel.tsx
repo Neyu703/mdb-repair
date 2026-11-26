@@ -35,7 +35,7 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
   return (
     <section className={styles.panel} aria-labelledby="diagnosis-heading">
       <h2 id="diagnosis-heading">1. Datei prüfen</h2>
-      <p className={styles.lead}>Zeigt, ob sich alle Daten lesen lassen und was bei der Reparatur verloren ginge. Die Datei bleibt auf deinem Gerät.</p>
+      <p className={styles.lead}>Zeigt, ob sich alle Daten lesen lassen und was die Datei enthält. Die Datei bleibt auf deinem Gerät.</p>
       <div
         className={dragging ? `${styles.drop} ${styles.dropActive}` : styles.drop}
         data-testid="drop-zone"

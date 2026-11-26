@@ -49,21 +49,49 @@ function NextStep(): JSX.Element {
   );
 }
 
-function LostSummary({ lost }: { lost: LostObjects | null }): JSX.Element {
+export const KEEPS_EVERYTHING =
+  "Das Skript repariert mit der Access-Engine, wie „Komprimieren und reparieren“. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA.";
+
+// Only the compact path keeps these; the rebuild fallback carries everything else over
+const FALLBACK_LOSSES: (keyof LostObjects)[] = ["forms", "reports", "macros", "modules"];
+
+function describe(lost: LostObjects, keys: (keyof LostObjects)[]): string {
+  return keys
+    .filter((key) => lost[key] > 0)
+    .map((key) => plural(lost[key], ...lostLabels[key]))
+    .join(", ");
+}
+
+function Contents({ lost }: { lost: LostObjects | null }): JSX.Element {
   if (!lost) {
     return <p className={styles.note}>Das Objektverzeichnis ist nicht lesbar. Ob es Abfragen, Formulare oder VBA gibt, lässt sich nicht sagen.</p>;
   }
   if (totalLost(lost) === 0) {
-    return <p className={styles.note}>Keine Abfragen, Formulare, Berichte, Makros, VBA-Module oder Beziehungen: Bei der Reparatur geht nichts verloren.</p>;
+    return <p className={styles.note}>Die Datei enthält keine Abfragen, Formulare, Berichte, Makros, VBA-Module oder Beziehungen.</p>;
   }
-  const items = (Object.keys(lostLabels) as (keyof LostObjects)[])
-    .filter((key) => lost[key] > 0)
-    .map((key) => plural(lost[key], ...lostLabels[key]));
+  return <p className={styles.note}>In der Datei: {describe(lost, Object.keys(lostLabels) as (keyof LostObjects)[])}.</p>;
+}
+
+function FallbackWarning({ lost }: { lost: LostObjects | null }): JSX.Element | null {
+  const atRisk = lost ? describe(lost, FALLBACK_LOSSES) : "";
+  if (!atRisk) return null;
   return (
     <div className={styles.lost}>
-      <StatusPill tone="warn">Geht verloren</StatusPill>
-      <p>Das Skript übernimmt nur Tabellen und Indizes. Nicht übernommen werden: {items.join(", ")}.</p>
+      <StatusPill tone="warn">Notfallweg</StatusPill>
+      <p className={styles.note}>
+        Scheitert die Access-Engine, baut das Skript Tabellen, Indizes, Feldeigenschaften, Beziehungen und Abfragen neu auf. Dann fehlen: {atRisk}.
+      </p>
     </div>
+  );
+}
+
+function LostSummary({ lost }: { lost: LostObjects | null }): JSX.Element {
+  return (
+    <>
+      <p>{KEEPS_EVERYTHING}</p>
+      <Contents lost={lost} />
+      <FallbackWarning lost={lost} />
+    </>
   );
 }
 
