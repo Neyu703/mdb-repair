@@ -1,0 +1,3 @@
+# cmd.exe needs CRLF, otherwise the batch header breaks
+*.cmd text eol=crlf
+*.md text eol=lf
