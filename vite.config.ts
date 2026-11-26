@@ -13,6 +13,8 @@ export default defineConfig({
     ],
   },
   plugins: [react()],
+  // react-lib is a private repo, so CI cannot install it: the built site is committed and Pages only uploads it
+  build: { outDir: "site", emptyOutDir: true },
   test: {
     // The app always runs mdb-reader's browser build (with the buffer polyfill); Node would pick its node build
     alias: [{ find: /^mdb-reader$/, replacement: fileURLToPath(new URL("./node_modules/mdb-reader/lib/browser/index.js", import.meta.url)) }],
