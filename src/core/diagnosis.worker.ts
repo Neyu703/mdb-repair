@@ -1,17 +1,20 @@
 import "./browserGlobals";
-import { diagnose } from "./diagnosis";
-import type { Diagnosis } from "./diagnosis";
+import { diagnose, openDatabase } from "./diagnosis";
+import type { Diagnosis } from "./report";
 
 export type WorkerResult = { report: Diagnosis } | { error: string };
 
-self.onmessage = async ({ data: file }: MessageEvent<File>) => {
-  let result: WorkerResult;
+export const UNREADABLE =
+  "Die Datenbank lässt sich nicht lesen. Sie kann stark beschädigt, verschlüsselt oder keine Access-Datei sein.";
+
+export async function handleFile(file: Blob): Promise<WorkerResult> {
   try {
-    result = { report: diagnose(await file.arrayBuffer()) };
+    return { report: diagnose(openDatabase(await file.arrayBuffer())) };
   } catch {
-    result = {
-      error: "Die Datenbank lässt sich nicht lesen. Sie kann beschädigt, verschlüsselt oder in einem nicht unterstützten Format gespeichert sein.",
-    };
+    return { error: UNREADABLE };
   }
-  self.postMessage(result);
+}
+
+self.onmessage = async ({ data }: MessageEvent<Blob>) => {
+  self.postMessage(await handleFile(data));
 };

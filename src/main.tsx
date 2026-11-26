@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { App } from "./components/App";
 import { createAppStore } from "./store/diagnosis";
-import "./styles/app.scss";
+import "./styles/global.scss";
 
 const root = document.getElementById("root");
 if (root) {

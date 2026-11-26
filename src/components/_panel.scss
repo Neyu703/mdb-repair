@@ -1,0 +1,23 @@
+// Shared card look for both panels (partial, @use'd by the panel modules)
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+@mixin panel {
+    @include card;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 20px;
+    box-shadow: var(--shadow-card);
+
+    h2 {
+        @include title;
+    }
+}
+
+@mixin lead {
+    @include subhead;
+}
+
+@mixin note {
+    @include footnote;
+}

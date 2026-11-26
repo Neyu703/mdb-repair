@@ -1,23 +1,30 @@
-import { expect, it } from "vitest";
-import type { Diagnosis } from "../core/diagnosis";
-import { cleared, createAppStore, failed, started, succeeded } from "./diagnosis";
+import { describe, expect, it } from "vitest";
+import type { Diagnosis } from "../core/report";
+import { cleared, createAppStore, failed, selectScan, started, succeeded } from "./diagnosis";
+import type { FileInfo } from "./diagnosis";
 
-it("speichert das aktuelle Ergebnis und kann die Diagnose zurücksetzen", () => {
-  const store = createAppStore();
-  const name = "Test.mdb";
-  expect(store.getState()).toEqual({ status: "idle" });
+const report: Diagnosis = { verdict: "rescuable", tables: [], lost: null, incidentTable: "absent" };
+const file: FileInfo = { name: "a.mdb", size: 4096, modified: 1_700_000_000_000 };
 
-  store.dispatch(started(name));
-  expect(store.getState()).toEqual({ status: "reading", name });
+describe("scan-Slice", () => {
+  it("beginnt im Ruhezustand", () => {
+    expect(selectScan(createAppStore().getState())).toEqual({ status: "idle" });
+  });
 
-  const report: Diagnosis = { tables: [], incidentId: "no-table" };
-  store.dispatch(succeeded({ name, report }));
-  expect(store.getState()).toEqual({ status: "ready", name, report });
+  it("durchläuft Lesen, Ergebnis und Zurücksetzen", () => {
+    const store = createAppStore();
+    store.dispatch(started(file));
+    expect(selectScan(store.getState())).toEqual({ status: "reading", file });
+    store.dispatch(succeeded({ file, report }));
+    expect(selectScan(store.getState())).toEqual({ status: "ready", file, report });
+    store.dispatch(cleared());
+    expect(selectScan(store.getState())).toEqual({ status: "idle" });
+  });
 
-  const error = "Datei nicht lesbar";
-  store.dispatch(failed({ name, error }));
-  expect(store.getState()).toEqual({ status: "failed", name, error });
-
-  store.dispatch(cleared());
-  expect(store.getState()).toEqual({ status: "idle" });
+  it("speichert einen Fehler", () => {
+    const store = createAppStore();
+    store.dispatch(started(file));
+    store.dispatch(failed({ file, error: "kaputt" }));
+    expect(store.getState().scan).toEqual({ status: "failed", file, error: "kaputt" });
+  });
 });
