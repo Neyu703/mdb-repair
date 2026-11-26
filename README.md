@@ -2,6 +2,12 @@
 
 Rettet Access-Datenbanken (`.mdb`, `.accdb`), die Access nicht mehr öffnet, etwa mit „`Id` ist in dieser Tabelle kein Index“ oder wenn „Komprimieren und reparieren“ scheitert. Eine einzige Datei, keine Installation, kein Python.
 
+## Web-App
+
+Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) liest lokale Tabellen, Spaltennamen und die Zeilenzahl aus dem Tabellenkopf. Sie prüft bei `STOERUNG` zusätzlich, ob die Spalte `ID` vorhanden ist. Indizes und einzelne Datensätze werden dabei nicht überprüft. Die Datei wird weder hochgeladen noch verändert. Auf derselben Seite kann man das Windows-Reparaturskript herunterladen.
+
+Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm dev` ausführen. `pnpm test` prüft die Diagnoselogik und den Zustand der Anwendung. `pnpm build` legt die statische Seite mitsamt Skript unter `dist/` ab. GitHub Actions veröffentlicht diesen Ordner über Pages.
+
 ## Benutzung
 
 1. `MDB_reparieren.cmd` neben die kaputte Datenbank legen.
@@ -45,6 +51,6 @@ Ist das Kompilieren gesperrt, wie auf manchen Firmen-PCs, kopiert es ohne kompil
 
 ## Aufbau
 
-`MDB_reparieren.cmd` ist ein Batch-PowerShell-Hybrid: Der Batch-Kopf (`<# : … #>`, für PowerShell ein Kommentar) startet PowerShell, die den Rest derselben Datei ausführt. Die Schleifen zum Kopieren und Prüfen sind eingebettetes C# (`Add-Type`), dafür ist kein Compiler nötig, den bringt .NET Framework mit. Die Datei muss CRLF-Zeilenenden behalten, `.gitattributes` sorgt dafür.
+`public/MDB_reparieren.cmd` ist ein Batch-PowerShell-Hybrid: Der Batch-Kopf (`<# : … #>`, für PowerShell ein Kommentar) startet PowerShell, die den Rest derselben Datei ausführt. Die Schleifen zum Kopieren und Prüfen sind eingebettetes C# (`Add-Type`), dafür ist kein Compiler nötig, den bringt .NET Framework mit. Die Datei muss CRLF-Zeilenenden behalten, `.gitattributes` sorgt dafür.
 
 Getestet mit einer Kopie einer `STOER2000.mdb` mit 26.884 Zeilen in vier Fällen: lokal, über einen Netzwerkpfad, nur mit Jet in 32 Bit und ohne Compiler. Ein Lauf dauert 35 bis 60 Sekunden.
