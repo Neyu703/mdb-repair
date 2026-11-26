@@ -11,9 +11,11 @@ pause
 exit /b
 #>
 
-# Rebuilds an Access/Jet database that Access can no longer open ("... ist kein Index", compact fails):
-# new empty file, same tables/columns/indexes, every row copied via the ACE OLE DB provider, then a
-# row-by-row hash comparison. Queries, forms, reports and VBA cannot be rescued this way.
+# Repairs an Access/Jet database that Access can no longer open ("... ist kein Index", compact fails).
+# Main path: compact a copy with the Access engine (DAO), which keeps everything, then add the index Id
+# the incident program expects. Fallback: rebuild tables, indexes, field properties, relationships and
+# queries in a new file (forms, reports, macros and VBA cannot be carried over there).
+# Both paths end with a row-by-row hash comparison against the original.
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
@@ -406,6 +408,101 @@ function Get-TableFingerprint($Connection, [string]$TableName) {
   return [pscustomobject]@{ Columns = ($columns -join ','); Count = $count; Rows = $rows }
 }
 
+# DAO is the Access engine itself: DBEngine.120 comes with Access/ACE, DBEngine.36 (Jet, 32-bit, .mdb only) with Windows.
+function Get-DaoEngine {
+  foreach ($name in 'DAO.DBEngine.120', 'DAO.DBEngine.36') {
+    try { return New-Object -ComObject $name } catch { }
+  }
+  return $null
+}
+
+# Field and table properties worth keeping; the rest are structural or read-only and come with CREATE TABLE.
+$daoPropertyNames = @(
+  'DefaultValue', 'ValidationRule', 'ValidationText', 'Required', 'AllowZeroLength', 'Caption', 'Description', 'Format',
+  'DecimalPlaces', 'InputMask', 'DisplayControl', 'RowSourceType', 'RowSource', 'BoundColumn', 'ColumnCount', 'ColumnHeads',
+  'ColumnWidths', 'ListRows', 'ListWidth', 'LimitToList', 'ShowDatePicker', 'TextAlign', 'UnicodeCompression', 'IMEMode',
+  'IMESentenceMode', 'OrderBy', 'Filter', 'SubdatasheetName', 'SubdatasheetHeight', 'SubdatasheetExpanded'
+)
+$daoBuiltInNames = @('DefaultValue', 'ValidationRule', 'ValidationText', 'Required', 'AllowZeroLength')
+
+function Copy-DaoProperties($TargetDatabase, $SourceObject, $TargetObject, [string]$Label, $Counts) {
+  foreach ($name in $daoPropertyNames) {
+    try { $sourceProperty = $SourceObject.Properties.Item($name) } catch { continue }
+    $value = $sourceProperty.Value
+    if ($null -eq $value -or "$value" -eq '') { continue }
+    try {
+      if ($name -in $daoBuiltInNames) {
+        # Built-in properties only accept the object member, not Properties.Item(...).Value
+        $TargetObject.$name = $value
+      } else {
+        try { $TargetObject.Properties.Item($name).Value = $value }
+        catch { $TargetObject.Properties.Append($TargetObject.CreateProperty($name, $sourceProperty.Type, $value)) }
+      }
+      $Counts.Properties++
+    } catch {
+      Write-Detail "Eigenschaft $Label.$name nicht übernommen: $($_.Exception.Message)" Yellow
+      $Counts.Failed++
+    }
+  }
+}
+
+# Rebuild path only: carries field properties, relationships and queries over with DAO.
+function Copy-DaoMetadata($Engine, [string]$SourcePath, [string]$TargetPath) {
+  $counts = [pscustomobject]@{ Properties = 0; Relations = 0; Queries = 0; Failed = 0; Lost = '' }
+  $source = $Engine.OpenDatabase($SourcePath, $false, $true)
+  $target = $Engine.OpenDatabase($TargetPath, $true, $false)
+  try {
+    foreach ($sourceTable in $source.TableDefs) {
+      if ($sourceTable.Name -like 'MSys*' -or $sourceTable.Name -like '~*') { continue }
+      $targetTable = $target.TableDefs.Item($sourceTable.Name)
+      Copy-DaoProperties $target $sourceTable $targetTable $sourceTable.Name $counts
+      foreach ($sourceField in $sourceTable.Fields) {
+        Copy-DaoProperties $target $sourceField $targetTable.Fields.Item($sourceField.Name) "$($sourceTable.Name).$($sourceField.Name)" $counts
+      }
+    }
+    foreach ($relation in $source.Relations) {
+      if ($relation.Name -like 'MSys*') { continue }
+      try {
+        # The index step already copied the relationship's own index; the relationship recreates it
+        try { $target.TableDefs.Item($relation.ForeignTable).Indexes.Delete($relation.Name) } catch { }
+        $copy = $target.CreateRelation($relation.Name, $relation.Table, $relation.ForeignTable, $relation.Attributes)
+        foreach ($field in $relation.Fields) {
+          $newField = $copy.CreateField($field.Name)
+          $newField.ForeignName = $field.ForeignName
+          $copy.Fields.Append($newField)
+        }
+        $target.Relations.Append($copy)
+        Write-Detail "Beziehung übernommen: $($relation.Name) ($($relation.Table) → $($relation.ForeignTable))"
+        $counts.Relations++
+      } catch {
+        Write-Detail "Beziehung $($relation.Name) nicht übernommen: $($_.Exception.Message)" Yellow
+        $counts.Failed++
+      }
+    }
+    foreach ($query in $source.QueryDefs) {
+      if ($query.Name -like '~*') { continue }
+      try {
+        $target.CreateQueryDef($query.Name, $query.SQL) | Out-Null
+        Write-Detail "Abfrage übernommen: $($query.Name)"
+        $counts.Queries++
+      } catch {
+        Write-Detail "Abfrage $($query.Name) nicht übernommen: $($_.Exception.Message)" Yellow
+        $counts.Failed++
+      }
+    }
+    # Forms, reports, macros and modules live in Access's own storage, which only the compact path keeps
+    $lost = foreach ($container in 'Forms', 'Reports', 'Scripts', 'Modules') {
+      try { $count = $source.Containers.Item($container).Documents.Count } catch { $count = 0 }
+      if ($count -gt 0) { "$count $(@{ Forms = 'Formulare'; Reports = 'Berichte'; Scripts = 'Makros'; Modules = 'VBA-Module' }[$container])" }
+    }
+    $counts.Lost = @($lost) -join ', '
+  } finally {
+    $target.Close()
+    $source.Close()
+  }
+  return $counts
+}
+
 # --- main ---------------------------------------------------------------------------------------
 
 Write-Host ''
@@ -456,6 +553,9 @@ $lockFile = [IO.Path]::ChangeExtension($sourcePath, $(if ($isAccdb) { '.laccdb' 
 if (Test-Path -LiteralPath $lockFile) { Write-Detail 'Sperrdatei vorhanden: Die Datei ist evtl. gerade geöffnet. Die Kopie ist dann ein Schnappschuss.' Yellow }
 Write-Step '•' "Ziel:    $targetPath"
 Write-Step '•' ('Treiber: {0}, PowerShell {1} ({2}), Windows {3}' -f $provider, $PSVersionTable.PSVersion, $(if ([Environment]::Is64BitProcess) { '64 Bit' } else { '32 Bit' }), [Environment]::OSVersion.Version)
+$daoEngine = Get-DaoEngine
+if ($daoEngine) { Write-Step '•' "Access-Engine: DAO $($daoEngine.Version)" }
+else { Write-Step '•' 'Access-Engine (DAO) nicht gefunden: nur Neuaufbau der Tabellen möglich' Yellow }
 if ($compiledHelpers) { Write-Step '•' 'Kopiermodus: schnell (kompiliert)' }
 else { Write-Step '•' "Kopiermodus: langsam (PowerShell), Kompilieren nicht möglich: $compileError" Yellow }
 Write-Host ''
@@ -502,48 +602,96 @@ try {
     } catch { Write-Detail "Indizes nicht lesbar: $($_.Exception.Message)" Yellow }
     try {
       $queryCount = Get-QueryCount $script:sourceConnection
-      if ($queryCount -gt 0) { Write-Detail "$queryCount Abfragen gefunden: werden NICHT übernommen (nur Tabellen sind rettbar)" Yellow }
-      else { Write-Detail 'Keine Abfragen gefunden' }
+      Write-Detail "$queryCount Abfragen gefunden"
     } catch { Write-Detail "Abfragen nicht lesbar: $($_.Exception.Message)" Yellow }
-    Write-Detail 'Formulare, Berichte und VBA können mit diesem Verfahren nicht gerettet werden.'
     "$($script:tableNames.Count) Tabellen: $($script:tableNames -join ', ')"
   }
 
-  Invoke-Step 'Neue leere Datenbank anlegen' {
-    $engineType = if ($isAccdb) { 6 } else { 5 }
-    $catalog = New-Object -ComObject ADOX.Catalog
-    $catalog.Create("Provider=$provider;Data Source=$workTarget;Jet OLEDB:Engine Type=$engineType") | Out-Null
-    $catalog.ActiveConnection.Close()
-    $script:targetNet = Open-NetConnection $provider $workTarget
-    if ($isAccdb) { 'Format .accdb' } else { 'Format .mdb (Jet 4)' }
+  # Main path: the Access engine's own compact keeps everything (forms, reports, VBA, queries, relationships, field properties)
+  $repairMode = 'rebuild'
+  if ($daoEngine) {
+    try {
+      Invoke-Step 'Mit der Access-Engine reparieren (wie „Komprimieren und reparieren“)' {
+        # Compact a second copy, so the read connections on the first one cannot block it
+        $compactSource = Join-Path $workFolder ('kompakt_quelle' + [IO.Path]::GetExtension($sourcePath))
+        Copy-Item -LiteralPath $workSource -Destination $compactSource
+        $daoEngine.CompactDatabase($compactSource, $workTarget)
+        Write-Detail 'Alles bleibt erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros, VBA'
+        '{0:N1} MB' -f ((Get-Item -LiteralPath $workTarget).Length / 1MB)
+      }
+      $repairMode = 'compact'
+    } catch {
+      Write-Detail "Die Access-Engine kann die Datei nicht reparieren: $($_.Exception.Message)" Yellow
+      Write-Detail 'Weiter mit dem Neuaufbau der Tabellen (Notfallweg).' Yellow
+      if (Test-Path -LiteralPath $workTarget) { [IO.File]::Delete($workTarget) }
+    }
+  } else {
+    Write-Detail 'Die Access-Engine (DAO) ist nicht verfügbar, nur der Neuaufbau der Tabellen ist möglich.' Yellow
   }
 
-  foreach ($tableName in $tableNames) {
-    Invoke-Step "Tabelle $tableName kopieren" { "$(Copy-Table $sourceConnection $sourceNet $targetNet $tableName) Zeilen" }
-  }
-  $targetNet.Close(); $targetNet = $null
+  if ($repairMode -eq 'rebuild') {
+    Invoke-Step 'Neue leere Datenbank anlegen' {
+      $engineType = if ($isAccdb) { 6 } else { 5 }
+      $catalog = New-Object -ComObject ADOX.Catalog
+      $catalog.Create("Provider=$provider;Data Source=$workTarget;Jet OLEDB:Engine Type=$engineType") | Out-Null
+      $catalog.ActiveConnection.Close()
+      $script:targetNet = Open-NetConnection $provider $workTarget
+      if ($isAccdb) { 'Format .accdb' } else { 'Format .mdb (Jet 4)' }
+    }
 
-  Invoke-Step 'Indizes anlegen' {
-    $script:targetConnection = Open-Connection $provider $workTarget
-    $created = 0
-    foreach ($group in ($indexes | Group-Object Table, Name)) {
-      $first = $group.Group[0]
-      $columnList = ($group.Group | Sort-Object Position | ForEach-Object { "[$($_.Column)]" }) -join ', '
-      $unique = if ($first.Unique -and -not $first.Primary) { 'UNIQUE ' } else { '' }
-      $primary = if ($first.Primary) { ' WITH PRIMARY' } else { '' }
-      $script:targetConnection.Execute("CREATE ${unique}INDEX [$($first.Name)] ON [$($first.Table)] ($columnList)$primary") | Out-Null
-      Write-Detail "übernommen: $($first.Table).$($first.Name) $columnList"
-      $created++
+    foreach ($tableName in $tableNames) {
+      Invoke-Step "Tabelle $tableName kopieren" { "$(Copy-Table $sourceConnection $sourceNet $targetNet $tableName) Zeilen" }
     }
-    # Known case STOER2000.mdb: the program expects index "Id" on STOERUNG.ID, which the broken file had lost.
-    $hasIdIndex = $indexes | Where-Object { $_.Table -eq 'STOERUNG' -and $_.Name -eq 'Id' }
-    if ($tableNames -contains 'STOERUNG' -and -not $hasIdIndex) {
-      $script:targetConnection.Execute('CREATE INDEX [Id] ON STOERUNG ([ID])') | Out-Null
-      Write-Detail 'neu: STOERUNG.Id [ID] (fehlte, wird vom Störungsprogramm erwartet)'
-      $created++
+    $targetNet.Close(); $targetNet = $null
+
+    Invoke-Step 'Indizes übernehmen' {
+      $script:targetConnection = Open-Connection $provider $workTarget
+      $created = 0
+      foreach ($group in ($indexes | Group-Object Table, Name)) {
+        $first = $group.Group[0]
+        $columnList = ($group.Group | Sort-Object Position | ForEach-Object { "[$($_.Column)]" }) -join ', '
+        $unique = if ($first.Unique -and -not $first.Primary) { 'UNIQUE ' } else { '' }
+        $primary = if ($first.Primary) { ' WITH PRIMARY' } else { '' }
+        $script:targetConnection.Execute("CREATE ${unique}INDEX [$($first.Name)] ON [$($first.Table)] ($columnList)$primary") | Out-Null
+        Write-Detail "übernommen: $($first.Table).$($first.Name) $columnList"
+        $created++
+      }
+      $script:targetConnection.Close(); $script:targetConnection = $null
+      "$created übernommen"
     }
-    $script:targetConnection.Close(); $script:targetConnection = $null
-    "$created angelegt"
+
+    if ($daoEngine) {
+      Invoke-Step 'Feldeigenschaften, Beziehungen und Abfragen übernehmen' {
+        $counts = Copy-DaoMetadata $daoEngine $workSource $workTarget
+        Write-Detail "$($counts.Properties) Eigenschaften, $($counts.Relations) Beziehungen, $($counts.Queries) Abfragen übernommen"
+        if ($counts.Failed -gt 0) { Write-Detail "$($counts.Failed) Einträge nicht übernommen (siehe oben)" Yellow }
+        if ($counts.Lost) { Write-Detail "Nicht übertragbar, fehlen in der reparierten Datei: $($counts.Lost)" Yellow }
+        else { Write-Detail 'Keine Formulare, Berichte, Makros oder VBA-Module, es fehlt nichts.' }
+        'fertig'
+      }
+    } else {
+      Write-Detail 'Ohne Access-Engine fehlen Feldeigenschaften, Beziehungen, Abfragen, Formulare, Berichte, Makros und VBA.' Yellow
+    }
+  }
+
+  # Known case STOER2000.mdb: the incident program expects index "Id" on STOERUNG.ID; Access then reports "Id ist kein Index"
+  if ($tableNames -contains 'STOERUNG') {
+    Invoke-Step 'Index Id für STOERUNG prüfen' {
+      $script:targetConnection = Open-Connection $provider $workTarget
+      $hasIdIndex = @(Get-Indexes $script:targetConnection) | Where-Object { $_.Table -eq 'STOERUNG' -and $_.Name -eq 'Id' }
+      $result = if ($hasIdIndex) { 'vorhanden' } else {
+        try {
+          $script:targetConnection.Execute('CREATE INDEX [Id] ON STOERUNG ([ID])') | Out-Null
+          Write-Detail 'Der Index Id auf STOERUNG.ID fehlte, das Störungsprogramm erwartet ihn.'
+          'neu angelegt'
+        } catch {
+          Write-Detail "Index Id nicht anlegbar (keine Spalte ID?): $($_.Exception.Message)" Yellow
+          'nicht möglich'
+        }
+      }
+      $script:targetConnection.Close(); $script:targetConnection = $null
+      $result
+    }
   }
 
   $targetNet = Open-NetConnection $provider $workTarget -ReadOnly
@@ -573,6 +721,8 @@ try {
   $succeeded = $true
   Write-Host ''
   Write-Step '✓' ("Fertig in {0}" -f (Format-Duration $totalWatch.Elapsed)) Green
+  if ($repairMode -eq 'compact') { Write-Detail 'Repariert mit der Access-Engine: Es ist alles erhalten geblieben.' Green }
+  else { Write-Detail 'Repariert per Neuaufbau (Notfallweg): Was nicht übertragbar war, steht oben gelb.' Yellow }
   Write-Detail 'Tipp: in Access einmal "Datenbanktools > Datenbank komprimieren und reparieren" ausführen.'
   Write-Detail 'Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.'
 } catch {

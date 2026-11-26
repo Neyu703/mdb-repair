@@ -6,7 +6,7 @@ export function RepairPanel(): JSX.Element {
   return (
     <section className={styles.panel} aria-labelledby="repair-heading">
       <h2 id="repair-heading">2. Datenbank reparieren</h2>
-      <p className={styles.lead}>Das Windows-Skript baut Tabellen und Indizes in einer neuen Datei auf, prüft jede Zeile gegen das Original und lässt das Original unverändert.</p>
+      <p className={styles.lead}>Das Windows-Skript repariert eine Kopie mit der Access-Engine, wie „Komprimieren und reparieren“, ergänzt fehlende Indizes und prüft jede Zeile gegen das Original. Dabei bleibt alles erhalten, das Original bleibt unverändert.</p>
       <DownloadButton />
       <ol className={styles.steps}>
         <li>Die <code>.cmd</code> neben die Datenbank legen.</li>

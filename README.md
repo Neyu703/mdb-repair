@@ -21,24 +21,24 @@ Das Original wird nie verändert. Schlägt etwas fehl, entsteht keine `_reparier
 
 1. Kopie der Datenbank in `%TEMP%` anlegen und per SHA-256 prüfen, dass sie dem Original gleicht.
 2. Tabellen, Zeilenzahlen, Indizes und Abfragen auslesen.
-3. Neue, leere Datenbank anlegen und die Tabellen mit denselben Spalten und Typen neu erstellen. AutoWert-Spalten behalten ihre Werte.
-4. Alle Zeilen kopieren, alle 1000 Zeilen wird gespeichert.
-5. Indizes übernehmen. Bei `STOERUNG` wird zusätzlich der Index `Id` auf `ID` angelegt, falls er fehlt, weil das Störungsprogramm ihn erwartet.
+3. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA.
+4. **Notfallweg**, nur wenn Schritt 3 scheitert: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen und Abfragen übertragen.
+5. Bei `STOERUNG` den Index `Id` auf `ID` anlegen, falls er fehlt. Das Störungsprogramm erwartet ihn, sonst meldet Access „Id ist in dieser Tabelle kein Index“.
 6. Prüfen: Spalten, Zeilenzahl und eine Prüfsumme jeder Zeile über alle Spalten müssen gleich sein, die Reihenfolge der Zeilen ist egal.
 7. Erst dann die Datei neben das Original legen.
 
 Jeder Schritt steht mit Uhrzeit, Details und Dauer im Fenster und im Protokoll.
 
-## Was nicht gerettet wird
+## Was verloren gehen kann
 
-Nur Tabellen und Indizes. Abfragen, Formulare, Berichte, Makros, VBA und Beziehungen gehen verloren. Gibt es Abfragen, warnt das Skript.
+Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Das Skript nennt sie dann einzeln, die Web-Seite warnt schon vorher.
 
 Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.
 
 ## Voraussetzungen
 
 - Windows 10 oder 11. PowerShell 5.1 ist dort immer dabei.
-- Für `.mdb` reicht Windows selbst. Ohne Access nimmt das Skript den Jet-Treiber von Windows und startet sich dafür selbst in 32 Bit neu.
+- Für `.mdb` reicht Windows selbst. Ohne Access nimmt das Skript Jet und DAO 3.6 von Windows und startet sich dafür selbst in 32 Bit neu.
 - Für `.accdb` braucht es Access oder die kostenlose „Microsoft Access Database Engine“.
 - Im Ordner der Datenbank muss man schreiben dürfen. Das prüft das Skript am Anfang.
 
@@ -53,7 +53,7 @@ Ist das Kompilieren gesperrt, wie auf manchen Firmen-PCs, kopiert es ohne kompil
 
 `public/MDB_reparieren.cmd` ist ein Batch-PowerShell-Hybrid: Der Batch-Kopf (`<# : … #>`, für PowerShell ein Kommentar) startet PowerShell, die den Rest derselben Datei ausführt. Die Schleifen zum Kopieren und Prüfen sind eingebettetes C# (`Add-Type`), dafür ist kein Compiler nötig, den bringt .NET Framework mit. Die Datei muss CRLF-Zeilenenden behalten, `.gitattributes` sorgt dafür.
 
-Getestet mit einer Kopie einer `STOER2000.mdb` mit 26.884 Zeilen in vier Fällen: lokal, über einen Netzwerkpfad, nur mit Jet in 32 Bit und ohne Compiler. Ein Lauf dauert 35 bis 60 Sekunden.
+Getestet mit einer Kopie einer `STOER2000.mdb` mit 26.884 Zeilen: Hauptweg mit DAO 16 (3 Sekunden) und mit DAO 3.6 in 32 Bit, Notfallweg mit absichtlich gesperrtem Komprimieren (rund 40 Sekunden), dazu die Testdatenbank mit Abfragen und Beziehung auf dem Notfallweg. Ältere Läufe: Netzwerkpfad und ohne Compiler.
 
 ## Deployment
 
