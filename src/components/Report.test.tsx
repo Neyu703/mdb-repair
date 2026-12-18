@@ -31,7 +31,9 @@ describe("Report", () => {
     expect(screen.queryByText("Notfallweg")).not.toBeInTheDocument();
     expect(screen.getByText(/Tabelle STOERUNG erkannt: Meldet Access/)).toBeInTheDocument();
     expect(screen.getByText("So reparierst du die Datei")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reparaturskript herunterladen" })).toHaveAttribute("download");
+    expect(screen.getByRole("link", { name: "Zum Bereich „Reparieren“" })).toHaveAttribute("href", "#repair");
+    expect(screen.queryByRole("link", { name: "Reparaturskript herunterladen" })).not.toBeInTheDocument();
+    expect(screen.getByText(/„2 = nur prüfen“ zusätzlich Indizes/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1 Tabelle" })).toBeInTheDocument();
     expect(screen.getByText("3 Zeilen")).toBeInTheDocument();
     expect(screen.getByText("OK")).toBeInTheDocument();

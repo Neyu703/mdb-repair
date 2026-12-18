@@ -1,0 +1,61 @@
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+.figure {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+
+// The console look stays dark in light and dark mode; only this panel carries its own colours
+.log {
+    --log-bg: #15191d;
+    --log-text: #e1e6ea;
+    --log-time: #8f9ba6;
+    --log-start: #5cc9f2;
+    --log-done: #66d68f;
+    --log-info: #a3adb7;
+
+    margin: 0;
+    padding: 16px;
+    overflow-x: auto;
+    border-radius: var(--radius-control);
+    background: var(--log-bg);
+    color: var(--log-text);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: pre;
+    tab-size: 4;
+
+    @media (prefers-contrast: more) {
+        outline: 1px solid var(--label-secondary);
+        outline-offset: -1px;
+    }
+}
+
+.time {
+    color: var(--log-time);
+    font-variant-numeric: tabular-nums;
+}
+
+.start {
+    color: var(--log-start);
+}
+
+.done {
+    color: var(--log-done);
+}
+
+.info {
+    color: var(--log-info);
+}
+
+// Same indent as the script: the width of "HH:mm:ss " plus the symbol column
+.detail {
+    padding-left: 11ch;
+    color: var(--log-time);
+}
+
+.caption {
+    @include footnote;
+}
