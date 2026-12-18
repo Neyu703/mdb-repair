@@ -2,6 +2,12 @@
 @use "@neyu703/react-lib/scss/base";
 @use "@neyu703/react-lib/scss/styles";
 
+// Self-hosted IBM Plex (loaded in main.tsx): the page promises that nothing leaves the device
+:root {
+    --font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
 body {
     background: var(--bg-grouped);
     color: var(--label);
@@ -15,6 +21,43 @@ p {
     margin: 0;
 }
 
+// Plex is loaded in 400 and 600 only
+h1,
+h2,
+h3,
+strong {
+    font-weight: 600;
+}
+
+code,
+pre {
+    font-family: var(--font-mono);
+}
+
 code {
-    font-size: 0.92em;
+    font-size: 0.9em;
+}
+
+// Inline links are always underlined (colour alone is not enough)
+a:not(.button) {
+    color: var(--tint);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+
+    &:active {
+        opacity: 0.7;
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            text-decoration-thickness: 2px;
+        }
+    }
+}
+
+@media (prefers-contrast: more) {
+    :root {
+        --separator: var(--label-secondary);
+    }
 }

@@ -1,9 +1,42 @@
+@use "panel" as *;
 @use "@neyu703/react-lib/scss/mixins" as *;
+
+@keyframes appear {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes appear-rise {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+}
 
 .report {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 16px;
+    animation: appear 180ms ease-out;
+
+    // Rise only when motion is welcome, otherwise just fade
+    @media (prefers-reduced-motion: no-preference) {
+        animation-name: appear-rise;
+    }
+
+    // react-lib's pill colours miss 4.5:1 on a light surface; mixing in the label colour darkens them
+    :global(.status-pill-ok) {
+        color: color-mix(in srgb, var(--green) 55%, var(--label));
+    }
+
+    :global(.status-pill-warn) {
+        color: color-mix(in srgb, var(--orange) 55%, var(--label));
+    }
+
+    :global(.status-pill-fail) {
+        color: color-mix(in srgb, var(--red) 65%, var(--label));
+    }
 }
 
 .verdict,
@@ -11,29 +44,44 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: 8px;
+}
+
+// The verdict leads the report
+.verdictPill {
+    padding: 4px 14px;
+    font-size: 15px;
+}
+
+.verdict p {
+    @include body;
+    max-width: 62ch;
 }
 
 .note {
-    @include footnote;
+    @include note;
 }
 
+// Hint towards the repair area: a link, not a second primary action
 .nextStep {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 8px;
+    gap: 6px;
     padding: 16px;
     border-radius: var(--radius-control);
-    background: color-mix(in srgb, var(--tint) 10%, transparent);
+    background: var(--fill);
 
-    :global(.button) {
-        text-decoration: none;
+    p {
+        @include subhead;
+        max-width: 62ch;
     }
 }
 
 .tablesHeading {
     @include headline;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
 }
 
 .tables {
@@ -48,18 +96,17 @@
     border-top: 1px solid var(--separator);
 
     summary {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 4px 12px;
-        min-height: var(--tap-target);
-        padding-block: 8px;
-        cursor: pointer;
+        @include summary;
+    }
+
+    details[open] > summary::before {
+        transform: rotate(45deg);
     }
 }
 
 .tableName {
-    font-weight: 600;
+    font-size: 15px;
+    font-weight: 400;
     overflow-wrap: anywhere;
 }
 
@@ -70,11 +117,12 @@
 }
 
 .tableError {
-    color: var(--red);
+    padding-left: 25px;
+    color: color-mix(in srgb, var(--red) 70%, var(--label));
 }
 
 .columns {
     @include footnote;
-    padding-bottom: 8px;
+    padding: 0 0 12px 25px;
     overflow-wrap: anywhere;
 }

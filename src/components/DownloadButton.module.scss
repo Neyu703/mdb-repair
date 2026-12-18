@@ -1,0 +1,22 @@
+// The link has no hover or pressed look in react-lib's primary button; add them here
+.download {
+    align-self: flex-start;
+    text-decoration: none;
+    transition:
+        background-color 120ms ease,
+        transform 120ms ease;
+
+    @media (hover: hover) {
+        &:hover {
+            background: color-mix(in srgb, var(--tint) 86%, var(--label));
+        }
+    }
+
+    &:active {
+        transform: scale(0.98);
+    }
+
+    @media (pointer: coarse) {
+        min-height: 48px;
+    }
+}

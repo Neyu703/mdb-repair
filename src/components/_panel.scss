@@ -1,23 +1,51 @@
-// Shared card look for both panels (partial, @use'd by the panel modules)
+// Shared text styles and the disclosure summary (partial, @use'd by the component modules)
 @use "@neyu703/react-lib/scss/mixins" as *;
-
-@mixin panel {
-    @include card;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    padding: 20px;
-    box-shadow: var(--shadow-card);
-
-    h2 {
-        @include title;
-    }
-}
 
 @mixin lead {
     @include subhead;
+    max-width: 62ch;
 }
 
 @mixin note {
     @include footnote;
+    max-width: 62ch;
+}
+
+// <summary> of a <details>: chevron, hover, pressed, focus ring from the global :focus-visible
+@mixin summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: var(--tap-target);
+    padding-block: 8px;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radius-control);
+    transition: background-color 120ms ease;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    &::before {
+        content: "";
+        flex: none;
+        width: 7px;
+        height: 7px;
+        margin-inline: 4px 2px;
+        border-right: 2px solid var(--label-secondary);
+        border-bottom: 2px solid var(--label-secondary);
+        transform: rotate(-45deg);
+    }
+
+    &:active {
+        background: var(--fill-hover);
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            background: var(--fill);
+        }
+    }
 }

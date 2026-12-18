@@ -2,7 +2,6 @@ import type { JSX } from "react";
 import { StatusPill } from "@neyu703/react-lib";
 import { totalLost } from "../core/report";
 import type { Diagnosis, IncidentTable, LostObjects, TableReport } from "../core/report";
-import { DownloadButton } from "./DownloadButton";
 import styles from "./Report.module.scss";
 
 const number = (value: number): string => value.toLocaleString("de-DE");
@@ -29,7 +28,7 @@ function Verdict({ report }: { report: Diagnosis }): JSX.Element {
   const rescuable = report.verdict === "rescuable";
   return (
     <div className={styles.verdict}>
-      <StatusPill tone={rescuable ? "ok" : "warn"}>{rescuable ? "Rettbar" : "Beschädigt"}</StatusPill>
+      <StatusPill tone={rescuable ? "ok" : "warn"} className={styles.verdictPill}>{rescuable ? "Rettbar" : "Beschädigt"}</StatusPill>
       <p>
         {rescuable
           ? "Alle Tabellen ließen sich vollständig lesen. Das Reparaturskript kann sie in eine neue Datei retten, die Access wieder öffnet."
@@ -43,8 +42,11 @@ function NextStep(): JSX.Element {
   return (
     <div className={styles.nextStep}>
       <strong>So reparierst du die Datei</strong>
-      <p>Skript herunterladen, neben die Datenbank legen und doppelklicken. Neben dem Original entsteht eine Kopie mit dem Zusatz <code>_repariert</code>.</p>
-      <DownloadButton />
+      <p>
+        Lade das Skript im Bereich „Reparieren“ herunter und leg es neben die Datenbank. Neben dem Original entsteht eine Kopie mit dem Zusatz <code>_repariert</code>.
+        Im Skript-Menü prüft „2 = nur prüfen“ zusätzlich Indizes und Abfragen und macht einen Probe-Compact, ohne eine reparierte Datei anzulegen.
+      </p>
+      <a href="#repair">Zum Bereich „Reparieren“</a>
     </div>
   );
 }
@@ -100,7 +102,7 @@ function TableRow({ table }: { table: TableReport }): JSX.Element {
     <li className={styles.table}>
       <details>
         <summary>
-          <span className={styles.tableName}>{table.name}</span>
+          <code className={styles.tableName}>{table.name}</code>
           <span className={styles.tableRows}>
             {table.error ? `${number(table.readRows)} von ${plural(table.headerRows, "Zeile", "Zeilen")}` : plural(table.readRows, "Zeile", "Zeilen")}
           </span>
