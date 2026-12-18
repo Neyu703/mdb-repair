@@ -11,18 +11,24 @@ Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm
 ## Benutzung
 
 1. `MDB_reparieren.cmd` neben die kaputte Datenbank legen.
-2. Doppelklicken, Nummer der Datei eingeben. Liegt nur eine Datenbank im Ordner, reicht Enter. Man kann die Datenbank auch auf die `.cmd` ziehen oder während der Abfrage ins Fenster ziehen.
+2. Doppelklicken und im Startmenü wählen (Enter = 1): `[1]` Reparieren, `[2]` Nur prüfen, `[3]` Alle Datenbanken im Ordner reparieren. Bei 1 die Nummer der Datei eingeben. Liegt nur eine Datenbank im Ordner, reicht Enter. Man kann auch eine oder mehrere Datenbanken auf die `.cmd` ziehen (dann gibt es nur 1 und 2) oder während der Abfrage eine Datei ins Fenster ziehen. Bei mehreren Dateien läuft jede für sich, am Ende steht eine Zusammenfassung.
 3. Neben dem Original entstehen `<Name>_repariert.mdb` und `<Name>_repariert.log`. Gibt es die schon, wird hochgezählt: `_repariert_2`, `_3` …
 4. Die neue Datei in Access öffnen und einmal „Datenbanktools → Datenbank komprimieren und reparieren“ ausführen, danach ist sie wieder kleiner.
 
-Das Original wird nie verändert. Schlägt etwas fehl, entsteht keine `_repariert`-Datei, nur `<Name>_reparatur_fehler.log` neben dem Original.
+Das Original wird nie verändert. Schlägt etwas fehl, entsteht keine `_repariert`-Datei, nur `<Name>_reparatur_fehler.log` neben dem Original. Der Exit-Code ist 1, wenn eine Datei scheiterte oder übersprungen wurde.
+
+**Nur prüfen** legt keine `_repariert`-Datei an, nur `<Name>_pruefung.log`. Es liest alle Zeilen aller Tabellen sowie Indizes, Abfragen und verknüpfte Tabellen, macht eine Probe-Komprimierung im Temp-Ordner (wird verworfen) und nennt, was auf dem Notfallweg verloren ginge. Das Urteil lautet „Hauptweg klappt, nichts geht verloren“, „nur Notfallweg, verliert …“ oder „nicht lesbar: …“.
+
+**Rückfragen bei Risiken** (`[J]a/[N]ein`, „Nein“ überspringt die Datei als „abgebrochen“): Sperrdatei vorhanden (`[W]arten`, `[T]rotzdem` als Schnappschuss oder `[A]bbrechen`), Quelle ab etwa 1,8 GB (Jet-Grenze 2 GB) und ein Notfallweg, bei dem etwas verloren ginge. Für unbeaufsichtigte Läufe beantwortet die Umgebungsvariable `MDB_ANSWER` (`ja`/`nein`) alle Fragen, `MDB_MODE` (`1`/`2`/`3`) das Startmenü, `MDB_PASSWORD` das Kennwort. Ohne Terminal und ohne diese Variablen gilt „nein“ bzw. Modus 1.
+
+**Kennwort:** Ist die Datenbank kennwortgeschützt, fragt das Skript einmal danach (verdeckte Eingabe). Das Kennwort steht nie im Protokoll. Die reparierte Datei bekommt es zurück; klappt das nicht, meldet das Skript, dass es in Access neu gesetzt werden muss.
 
 ## Was passiert
 
-1. Kopie der Datenbank in `%TEMP%` anlegen und per SHA-256 prüfen, dass sie dem Original gleicht.
-2. Tabellen, Zeilenzahlen, Indizes und Abfragen auslesen.
-3. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA.
-4. **Notfallweg**, nur wenn Schritt 3 scheitert: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen und Abfragen übertragen.
+1. Freien Platz prüfen (Temp-Ordner: das Dreifache der Dateigröße plus Reserve, Zielordner: das Einfache; Netzwerkpfade werden nicht geprüft, zu wenig Platz überspringt die Datei). Dann Kopie der Datenbank in `%TEMP%` anlegen und per SHA-256 prüfen, dass sie dem Original gleicht.
+2. Tabellen, Zeilenzahlen, Indizes und Abfragen auslesen. Verknüpfte Tabellen werden gemeldet, aber nicht geprüft.
+3. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA. Verwirft die Engine dabei beschädigte Datensätze (Systemtabelle `MSysCompactError` hat neue Einträge), gilt der Hauptweg als gescheitert und es geht mit dem Notfallweg weiter, damit nichts still verloren geht.
+4. **Notfallweg**, nur wenn Schritt 3 scheitert: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen, Abfragen und verknüpfte Tabellen übertragen. Spalten mit einem Typ ohne Gegenstück (etwa Mehrwertfelder) lässt das Skript aus und meldet sie. Gibt es etwas, das dabei verloren ginge, fragt es vorher nach.
 5. Bei `STOERUNG` den Index `Id` auf `ID` anlegen, falls er fehlt. Das Störungsprogramm erwartet ihn, sonst meldet Access „Id ist in dieser Tabelle kein Index“.
 6. Prüfen: Spalten, Zeilenzahl und eine Prüfsumme jeder Zeile über alle Spalten müssen gleich sein, die Reihenfolge der Zeilen ist egal.
 7. Erst dann die Datei neben das Original legen.
@@ -31,7 +37,7 @@ Jeder Schritt steht mit Uhrzeit, Details und Dauer im Fenster und im Protokoll.
 
 ## Was verloren gehen kann
 
-Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Das Skript nennt sie dann einzeln, die Web-Seite warnt schon vorher.
+Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Ebenso fehlen ausgelassene Spalten, und ohne DAO auch die verknüpften Tabellen. Das Skript nennt alles einzeln, die Web-Seite warnt schon vorher.
 
 Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.
 
@@ -41,6 +47,7 @@ Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Ei
 - Für `.mdb` reicht Windows selbst. Ohne Access nimmt das Skript Jet und DAO 3.6 von Windows und startet sich dafür selbst in 32 Bit neu.
 - Für `.accdb` braucht es Access oder die kostenlose „Microsoft Access Database Engine“.
 - Im Ordner der Datenbank muss man schreiben dürfen. Das prüft das Skript am Anfang.
+- Genug freier Platz (siehe „Was passiert“).
 
 Ist das Kompilieren gesperrt, wie auf manchen Firmen-PCs, kopiert es ohne kompilierten Teil weiter. Das ist etwas langsamer, das Protokoll zeigt den Modus an.
 
