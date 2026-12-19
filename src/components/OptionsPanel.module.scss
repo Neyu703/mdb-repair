@@ -1,0 +1,52 @@
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+.options {
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-control);
+}
+
+.summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-height: var(--tap-target);
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.title {
+    font-weight: 600;
+}
+
+.count {
+    @include footnote;
+    margin-left: auto;
+}
+
+.body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 4px 12px 14px;
+}
+
+.checks {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rowLimit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.note {
+    @include footnote;
+}

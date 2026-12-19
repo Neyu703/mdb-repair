@@ -1,20 +1,27 @@
 import "./browserGlobals";
-import { diagnose, openDatabase } from "./diagnosis";
-import type { Diagnosis } from "./report";
+import { diagnose, unreadableFindings } from "./diagnosis";
+import { DEFAULT_OPTIONS } from "./report";
+import type { CheckOptions, WorkerRequest, WorkerResult } from "./report";
 
-export type WorkerResult = { report: Diagnosis } | { error: string };
+export type { WorkerResult } from "./report";
 
 export const UNREADABLE =
   "Die Datenbank lässt sich nicht lesen. Sie kann stark beschädigt, verschlüsselt oder keine Access-Datei sein.";
 
-export async function handleFile(file: Blob): Promise<WorkerResult> {
+export async function handleFile(file: Blob, options: CheckOptions = DEFAULT_OPTIONS): Promise<WorkerResult> {
+  let bytes: Uint8Array;
   try {
-    return { report: diagnose(openDatabase(await file.arrayBuffer())) };
+    bytes = new Uint8Array(await file.arrayBuffer());
   } catch {
-    return { error: UNREADABLE };
+    return { error: UNREADABLE, findings: [] };
+  }
+  try {
+    return { report: diagnose(bytes, options) };
+  } catch (error) {
+    return { error: UNREADABLE, findings: unreadableFindings(bytes, error) };
   }
 }
 
-self.onmessage = async ({ data }: MessageEvent<Blob>) => {
-  self.postMessage(await handleFile(data));
+self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
+  self.postMessage(await handleFile(data.file, data.options));
 };

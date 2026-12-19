@@ -1,26 +1,31 @@
 import { configureStore, createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
-import type { Diagnosis } from "../core/report";
+import type { CheckOptions, Diagnosis, Finding } from "../core/report";
+import { optionsReducer, readOptions, writeOptions } from "./options";
+import type { OptionsStorage } from "./options";
 
 /** The chosen file as shown to the user; plain data so it can live in the store. */
 export type FileInfo = { name: string; size: number; modified: number };
 
+/** Every scan remembers the options it ran with, so the panel can offer a re-scan once they change. */
 export type ScanState =
   | { status: "idle" }
-  | { status: "reading"; file: FileInfo }
-  | { status: "ready"; file: FileInfo; report: Diagnosis }
-  | { status: "failed"; file: FileInfo; error: string };
+  | { status: "reading"; file: FileInfo; options: CheckOptions }
+  | { status: "ready"; file: FileInfo; options: CheckOptions; report: Diagnosis }
+  | { status: "failed"; file: FileInfo; options: CheckOptions; error: string; findings: Finding[] };
+
+type Scanned = { file: FileInfo; options: CheckOptions };
 
 const scan = createSlice({
   name: "scan",
   initialState: { status: "idle" } as ScanState,
   reducers: {
-    started: (_state, { payload: file }: PayloadAction<FileInfo>): ScanState => ({ status: "reading", file }),
-    succeeded: (_state, { payload }: PayloadAction<{ file: FileInfo; report: Diagnosis }>): ScanState => ({
+    started: (_state, { payload }: PayloadAction<Scanned>): ScanState => ({ status: "reading", ...payload }),
+    succeeded: (_state, { payload }: PayloadAction<Scanned & { report: Diagnosis }>): ScanState => ({
       status: "ready",
       ...payload,
     }),
-    failed: (_state, { payload }: PayloadAction<{ file: FileInfo; error: string }>): ScanState => ({
+    failed: (_state, { payload }: PayloadAction<Scanned & { error: string; findings: Finding[] }>): ScanState => ({
       status: "failed",
       ...payload,
     }),
@@ -29,7 +34,25 @@ const scan = createSlice({
 });
 
 export const { started, succeeded, failed, cleared } = scan.actions;
-export const createAppStore = () => configureStore({ reducer: { scan: scan.reducer } });
+
+/** With a storage the options are loaded from it and written back on every change. */
+export function createAppStore(storage?: OptionsStorage) {
+  const store = configureStore({
+    reducer: { scan: scan.reducer, options: optionsReducer },
+    preloadedState: storage ? { options: readOptions(storage) } : undefined,
+  });
+  if (storage) {
+    let saved = store.getState().options;
+    store.subscribe(() => {
+      const { options } = store.getState();
+      if (options === saved) return;
+      saved = options;
+      writeOptions(storage, options);
+    });
+  }
+  return store;
+}
+
 export type AppStore = ReturnType<typeof createAppStore>;
 export type RootState = ReturnType<AppStore["getState"]>;
 export type AppDispatch = AppStore["dispatch"];
