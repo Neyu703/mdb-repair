@@ -4,7 +4,18 @@ Rettet Access-Datenbanken (`.mdb`, `.accdb`), die Access nicht mehr öffnet, etw
 
 ## Web-App
 
-Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) liest jede Zeile jeder Tabelle und meldet, ob alles lesbar ist. Sie zählt außerdem, was die Reparatur nicht übernimmt: Abfragen, Formulare, Berichte, Makros, VBA-Module und Beziehungen, gelesen aus `MSysObjects` und `MSysRelationships`. Bei `STOERUNG` prüft sie, ob die Spalte `ID` für den Index `Id` vorhanden ist. Indizes selbst kann sie nicht prüfen. Die Datei wird weder hochgeladen noch verändert, gelesen wird in einem Web Worker. Auf derselben Seite kann man das Windows-Reparaturskript herunterladen.
+Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) prüft die Datei in acht Modulen, jedes einzeln abschaltbar unter „Prüfoptionen“ (Voreinstellungen „Schnell“ und „Gründlich“, Zeilenlimit je Tabelle, gespeichert im Browser):
+
+- **Dateikopf** (auch bei unlesbaren Dateien): Jet 3 bis ACE 16, abgeschnittene Datei, 2-GB-Grenze, Kennwort oder Verschlüsselung, keine Access-Datei.
+- **Tabellen:** jede Zeile lesen, mit dem Tabellenkopf vergleichen, Lesefehler auf Deutsch erklärt.
+- **Spalten** (gründlich): bei Lesefehlern die kaputte Spalte eingrenzen, unbekannte Typen.
+- **Schlüssel** (gründlich): doppelte oder leere Werte in AutoWert- und ID-Spalten, typischer Grund für kaputte Indizes.
+- **Werte** (gründlich): unmögliche Datumswerte, Zeichensalat in Text.
+- **Objekte:** Abfragen, Formulare, Berichte, Makros, VBA und Beziehungen aus `MSysObjects`/`MSysRelationships`, verknüpfte Tabellen, `~TMP`-Reste.
+- **Namen:** reservierte Wörter, Sonderzeichen, doppelte Tabellen- und Spaltennamen.
+- **Störungsprogramm:** ob `STOERUNG` die Spalte `ID` für den Index `Id` hat. Indizes selbst kann der Browser nicht lesen.
+
+Befunde lassen sich nach Fehler, Warnung und Hinweis filtern, Tabellen durchsuchen, der Bericht als Text oder JSON herunterladen oder kopieren. Die Datei wird weder hochgeladen noch verändert, gelesen wird in einem Web Worker, Tabelle für Tabelle. Jedes Modul liegt in `src/core/checks/`, neue Prüfungen kommen dort plus in `CHECK_IDS`/`CHECK_INFO` (`src/core/report.ts`) dazu.
 
 Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm dev` ausführen. `pnpm test` prüft Diagnose, Zustand und Oberfläche, unter anderem gegen die synthetische Testdatenbank `src/core/__fixtures__/sample.mdb` (neu bauen mit `scripts/make-fixture.ps1`, braucht Access unter Windows). `pnpm build` legt die statische Seite mitsamt Skript unter `site/` ab, siehe [Deployment](#deployment). Styling kommt aus der privaten Bibliothek `react-lib`. `pnpm install` braucht deshalb Lesezugriff auf sie, ohne den lassen sich nur das Skript und die fertige Seite in `site/` nutzen.
 
