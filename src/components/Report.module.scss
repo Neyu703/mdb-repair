@@ -62,6 +62,28 @@
     @include note;
 }
 
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px 16px;
+    margin: 0;
+}
+
+.fact {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    dt {
+        @include footnote;
+    }
+
+    dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
 // Hint towards the repair area: a link, not a second primary action
 .nextStep {
     display: flex;
@@ -78,10 +100,27 @@
     }
 }
 
-.tablesHeading {
+.section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.heading {
     @include headline;
     margin-top: 8px;
     font-variant-numeric: tabular-nums;
+}
+
+.tableFilters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+
+    > :first-child {
+        flex: 1 1 220px;
+    }
 }
 
 .tables {
@@ -116,6 +155,13 @@
     font-variant-numeric: tabular-nums;
 }
 
+.tableBody {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 10px;
+}
+
 .tableError {
     padding-left: 25px;
     color: color-mix(in srgb, var(--red) 70%, var(--label));
@@ -123,6 +169,15 @@
 
 .columns {
     @include footnote;
-    padding: 0 0 12px 25px;
+    padding-left: 25px;
     overflow-wrap: anywhere;
+}
+
+.export {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--separator);
 }

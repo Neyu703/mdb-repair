@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
-import { act, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { describe, expect, it, vi } from "vitest";
-import type { Diagnosis } from "../core/report";
+import { DEFAULT_OPTIONS } from "../core/report";
 import { createAppStore } from "../store/diagnosis";
+import { diagnosis, finding } from "./__fixtures__/diagnosis";
 import { workerFactory } from "./__fixtures__/fakeWorker";
-import { DiagnosisPanel, MULTIPLE_FILES, describeFile } from "./DiagnosisPanel";
+import { DiagnosisPanel, MULTIPLE_FILES } from "./DiagnosisPanel";
 import styles from "./DiagnosisPanel.module.scss";
 
-const report: Diagnosis = { verdict: "rescuable", tables: [], lost: null, incidentTable: "absent" };
+const report = diagnosis();
+const options = DEFAULT_OPTIONS;
 const MODIFIED = new Date(2023, 10, 14, 9, 5).getTime();
 const database = (name = "a.mdb"): File => new File(["daten"], name, { lastModified: MODIFIED });
 
@@ -34,19 +36,13 @@ function dragLeave(target: Element, relatedTarget: Element): void {
   fireEvent(target, event);
 }
 
-describe("describeFile", () => {
-  it("zeigt Größe in MB mit einer Nachkommastelle und das Änderungsdatum", () => {
-    expect(describeFile({ name: "a.mdb", size: 14_155_776, modified: MODIFIED })).toBe("13,5 MB · geändert 14.11.2023, 09:05");
-  });
-});
-
 describe("DiagnosisPanel", () => {
   it("prüft eine ausgewählte Datei und zeigt die Diagnose", async () => {
     const { input, workers } = renderPanel();
     const file = database();
 
     await userEvent.upload(input, file);
-    expect(workers[0].postMessage).toHaveBeenCalledWith(file);
+    expect(workers[0].postMessage).toHaveBeenCalledWith({ file, options });
     expect(input.value).toBe("");
     expect(screen.getByText("Ausgewählte Datei")).toBeInTheDocument();
     expect(screen.getByText("a.mdb")).toBeInTheDocument();
@@ -63,12 +59,45 @@ describe("DiagnosisPanel", () => {
     expect(screen.queryByText("Rettbar")).not.toBeInTheDocument();
   });
 
-  it("zeigt den Fehler einer nicht lesbaren Datei", async () => {
+  it("zeigt den Fehler einer nicht lesbaren Datei samt Befunden zum Dateikopf", async () => {
     const { input, workers } = renderPanel();
 
     await userEvent.upload(input, database());
-    act(() => workers[0].reply({ error: "nicht lesbar" }));
+    act(() => workers[0].reply({ error: "nicht lesbar", findings: [finding({ check: "header", severity: "error", title: "Kein Access-Dateikopf" })] }));
     expect(screen.getByRole("alert")).toHaveTextContent("nicht lesbar");
+    expect(within(screen.getByRole("list", { name: "Befunde zum Dateikopf" })).getByText("Kein Access-Dateikopf")).toBeInTheDocument();
+  });
+
+  it("zeigt einen Fehler ohne Befunde ohne leere Liste", async () => {
+    const { input, workers } = renderPanel();
+
+    await userEvent.upload(input, database());
+    act(() => workers[0].reply({ error: "nicht lesbar", findings: [] }));
+    expect(screen.getByRole("alert")).toHaveTextContent("nicht lesbar");
+    expect(screen.queryByRole("list", { name: "Befunde zum Dateikopf" })).not.toBeInTheDocument();
+  });
+
+  it("bietet nach geänderten Optionen eine erneute Prüfung derselben Datei an", async () => {
+    const { input, workers } = renderPanel();
+    const file = database();
+
+    await userEvent.upload(input, file);
+    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
+    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
+
+    act(() => workers[0].reply({ report }));
+    expect(screen.getByText("Die Prüfoptionen haben sich seit dieser Prüfung geändert.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Erneut prüfen" }));
+    const changed = { ...options, enabled: { ...options.enabled, values: false } };
+    expect(workers[1].postMessage).toHaveBeenCalledWith({ file, options: changed });
+    act(() => workers[1].reply({ report }));
+    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
+    expect(screen.getByRole("button", { name: "Erneut prüfen" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
+    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
   });
 
   it("bricht eine laufende Prüfung ab", async () => {
@@ -120,7 +149,7 @@ describe("DiagnosisPanel", () => {
     fireEvent.dragOver(dropZone);
     fireEvent.drop(dropZone, { dataTransfer: { files: [file] } });
     expect(dropZone).not.toHaveClass(styles.dropActive);
-    expect(workers[0].postMessage).toHaveBeenCalledWith(file);
+    expect(workers[0].postMessage).toHaveBeenCalledWith({ file, options });
   });
 
   it("weist mehrere abgelegte Dateien ab und löscht die Meldung beim nächsten Versuch", async () => {

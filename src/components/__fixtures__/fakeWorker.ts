@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { WorkerResult } from "../../core/diagnosis.worker";
+import type { WorkerResult } from "../../core/report";
 
 /** Stand-in for the diagnosis worker: tests answer through reply() and fail(). */
 export class FakeWorker {

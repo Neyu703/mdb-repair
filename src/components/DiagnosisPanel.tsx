@@ -1,21 +1,29 @@
 import { useRef, useState } from "react";
 import type { DragEvent, JSX } from "react";
 import { Button, Loading, SkeletonLines } from "@neyu703/react-lib";
+import { sameOptions } from "../store/options";
+import { FailedReport } from "./FailedReport";
+import { OptionsPanel } from "./OptionsPanel";
 import { Report } from "./Report";
+import { describeFile } from "./format";
 import { useDiagnosis } from "./useDiagnosis";
-import type { FileInfo } from "../store/diagnosis";
 import styles from "./DiagnosisPanel.module.scss";
 
 export const MULTIPLE_FILES = "Bitte nur eine Datenbank auf einmal ablegen.";
 
-export function describeFile({ size, modified }: FileInfo): string {
-  const megabytes = (size / 1024 / 1024).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  const date = new Date(modified).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
-  return `${megabytes} MB · geändert ${date}`;
+function OptionsChanged({ onRescan }: { onRescan: () => void }): JSX.Element {
+  return (
+    <div className={styles.changed} role="status">
+      <p>Die Prüfoptionen haben sich seit dieser Prüfung geändert.</p>
+      <Button size="small" variant="primary" onClick={onRescan}>
+        Erneut prüfen
+      </Button>
+    </div>
+  );
 }
 
 export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }): JSX.Element {
-  const { scan, scanFile, clear } = useDiagnosis(createWorker);
+  const { scan, options, scanFile, rescan, clear } = useDiagnosis(createWorker);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
@@ -67,6 +75,7 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
         </Button>
       </div>
       {dropError && <p className={styles.error} role="alert"><span aria-hidden="true">✕ </span>{dropError}</p>}
+      <OptionsPanel />
 
       {scan.status !== "idle" && (
         <div className={styles.result}>
@@ -80,9 +89,10 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
               {scan.status === "reading" ? "Abbrechen" : "Zurücksetzen"}
             </Button>
           </div>
+          {scan.status !== "reading" && !sameOptions(scan.options, options) && <OptionsChanged onRescan={rescan} />}
           <Loading loading={scan.status === "reading"} label="Datenbank wird gelesen …" fallback={<SkeletonLines lines={4} />}>
-            {scan.status === "ready" && <Report report={scan.report} />}
-            {scan.status === "failed" && <p className={styles.error} role="alert"><span aria-hidden="true">✕ </span>{scan.error}</p>}
+            {scan.status === "ready" && <Report file={scan.file} options={scan.options} report={scan.report} />}
+            {scan.status === "failed" && <FailedReport error={scan.error} findings={scan.findings} />}
           </Loading>
         </div>
       )}

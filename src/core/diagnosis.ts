@@ -1,78 +1,76 @@
 import { Buffer } from "buffer";
 import MDBReader from "mdb-reader";
-import type { Diagnosis, IncidentTable, LostObjects, TableReport } from "./report";
+import { CHECK_IDS, sortFindings, verdictOf } from "./report";
+import type { CheckId, CheckOptions, Diagnosis, Finding, IncidentTable, LostObjects, TableReport } from "./report";
+import { CHECKS } from "./checks";
+import { fileFacts, headerFindings } from "./checks/header";
+import { tableReport } from "./checks/tables";
+import { finding } from "./checks/types";
+import type { Check, CheckOutput, Reader } from "./checks/types";
+import { describeError } from "./readErrors";
+import { scanPlan, scanTable } from "./scan";
+import { errorText } from "./text";
 
-type Reader = Pick<MDBReader, "getTableNames" | "getTable">;
+export type { Reader } from "./checks/types";
 
-// Object types in MSysObjects (Access internals, stable since Jet 3)
-const QUERY = 5;
-const FORM = -32768;
-const REPORT = -32764;
-const MACRO = -32766;
-const MODULE = -32761;
-
-export function openDatabase(bytes: ArrayBuffer): Reader {
-  return new MDBReader(Buffer.from(bytes) as ConstructorParameters<typeof MDBReader>[0]);
+export function toBytes(data: Uint8Array | ArrayBuffer): Uint8Array {
+  return data instanceof Uint8Array ? data : new Uint8Array(data);
 }
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+/** Throws when the file is no readable Access database. Shares the bytes, no copy. */
+export function openDatabase(data: Uint8Array | ArrayBuffer): Reader {
+  const bytes = toBytes(data);
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  return new MDBReader(buffer as ConstructorParameters<typeof MDBReader>[0]);
 }
 
-export function readTable(reader: Reader, name: string): TableReport {
-  let columns: string[] = [];
-  let headerRows = 0;
-  try {
-    const table = reader.getTable(name);
-    columns = table.getColumnNames();
-    headerRows = table.rowCount;
-    const readRows = table.getData().length;
-    const error = readRows === headerRows ? null : `${headerRows - readRows} Zeilen fehlen beim Lesen`;
-    return { name, columns, headerRows, readRows, error };
-  } catch (error) {
-    return { name, columns, headerRows, readRows: 0, error: errorText(error) };
+type Collected = { findings: Record<CheckId, Finding[]>; tables: TableReport[] };
+
+/** Table phase: one table at a time, all table checks on the same read, so only one table's rows are in memory. */
+function scanTables(reader: Reader, checks: readonly Check[], options: CheckOptions): Collected {
+  const findings = Object.fromEntries(CHECK_IDS.map((id) => [id, [] as Finding[]])) as Record<CheckId, Finding[]>;
+  const plan = scanPlan(options);
+  const tables = reader.getTableNames().map((name) => {
+    const scan = scanTable(reader, name, plan);
+    for (const { id, runTable } of checks) {
+      if (runTable) findings[id].push(...runTable(scan, options));
+    }
+    return tableReport(scan, options.enabled.tables);
+  });
+  return { findings, tables };
+}
+
+/**
+ * Runs the enabled checks on an opened database. Table list, columns and header row counts are always read
+ * (cheap, from the definitions); rows only when a table check needs them. Throws when even the table catalog
+ * is unreadable.
+ */
+export function runChecks(reader: Reader, data: Uint8Array | ArrayBuffer, options: CheckOptions): Diagnosis {
+  const bytes = toBytes(data);
+  const checks = CHECKS.filter(({ id }) => options.enabled[id]);
+  const { findings, tables } = scanTables(reader, checks, options);
+  let lost: LostObjects | null = null;
+  let incidentTable: IncidentTable = "absent";
+  for (const { id, run } of checks) {
+    const output: CheckOutput = run ? run({ bytes, reader, options, tables }) : { findings: [] };
+    findings[id].push(...output.findings);
+    if (output.lost !== undefined) lost = output.lost;
+    if (output.incidentTable !== undefined) incidentTable = output.incidentTable;
   }
+  const sorted = sortFindings(CHECK_IDS.flatMap((id) => findings[id]));
+  const ids = checks.map(({ id }) => id);
+  return { verdict: verdictOf(sorted, ids), file: fileFacts(bytes), tables, findings: sorted, lost, incidentTable, checks: ids };
 }
 
-export function countLostObjects(reader: Reader): LostObjects | null {
-  try {
-    const objects = reader.getTable("MSysObjects").getData<{ Name: string; Type: number }>({ columns: ["Name", "Type"] });
-    // "~sq_…" are hidden queries behind forms and reports; they disappear together with them
-    const visible = objects.filter(({ Name }) => !Name.startsWith("~"));
-    const count = (type: number): number => visible.filter(({ Type }) => Type === type).length;
-    return {
-      queries: count(QUERY),
-      forms: count(FORM),
-      reports: count(REPORT),
-      macros: count(MACRO),
-      modules: count(MODULE),
-      relationships: countRelationships(reader),
-    };
-  } catch {
-    return null;
-  }
+/** Opens the bytes and runs the enabled checks; throws when the file cannot be opened at all. */
+export function diagnose(data: Uint8Array | ArrayBuffer, options: CheckOptions): Diagnosis {
+  return runChecks(openDatabase(data), data, options);
 }
 
-function countRelationships(reader: Reader): number {
-  if (!reader.getTableNames({ normalTables: false, systemTables: true }).includes("MSysRelationships")) return 0;
-  const rows = reader.getTable("MSysRelationships").getData<{ szRelationship: string }>({ columns: ["szRelationship"] });
-  // One row per column pair, so count the relationship names
-  return new Set(rows.map(({ szRelationship }) => szRelationship).filter((name) => !name.startsWith("MSys"))).size;
-}
-
-export function findIncidentTable(tables: TableReport[]): IncidentTable {
-  const incident = tables.find(({ name }) => name.toUpperCase() === "STOERUNG");
-  if (!incident) return "absent";
-  return incident.columns.some((name) => name.toUpperCase() === "ID") ? "with-id" : "without-id";
-}
-
-/** Reads every table completely; throws when not even the table catalog is readable. */
-export function diagnose(reader: Reader): Diagnosis {
-  const tables = reader.getTableNames().map((name) => readTable(reader, name));
-  return {
-    verdict: tables.every(({ error }) => error === null) ? "rescuable" : "damaged",
-    tables,
-    lost: countLostObjects(reader),
-    incidentTable: findIncidentTable(tables),
-  };
+/** Header findings for a file mdb-reader refused, plus the reader's own reason when the header looks fine. */
+export function unreadableFindings(data: Uint8Array | ArrayBuffer, error: unknown): Finding[] {
+  const header = headerFindings(toBytes(data));
+  if (header.some(({ severity }) => severity === "error")) return sortFindings(header);
+  const reason = finding("header", "error", "Datenbank lässt sich nicht öffnen", describeError(errorText(error)));
+  return sortFindings([...header, reason]);
 }

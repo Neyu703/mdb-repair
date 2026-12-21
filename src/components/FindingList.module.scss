@@ -1,0 +1,39 @@
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+.findings {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.finding {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: var(--radius-control);
+    background: var(--fill);
+}
+
+.head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.title {
+    overflow-wrap: anywhere;
+}
+
+.detail {
+    overflow-wrap: anywhere;
+}
+
+.meta {
+    @include footnote;
+    overflow-wrap: anywhere;
+}
