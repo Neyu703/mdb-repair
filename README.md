@@ -22,14 +22,13 @@ Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm
 ## Benutzung
 
 1. `MDB_reparieren.cmd` neben die kaputte Datenbank legen.
-2. Doppelklicken, Nummer der Datei eingeben. Liegt nur eine Datenbank im Ordner, reicht Enter. Man kann die Datenbank auch auf die `.cmd` ziehen oder während der Abfrage ins Fenster ziehen.
-3. Danach fragt das Skript, was passieren soll: Enter = reparieren, `P` = nur prüfen, `N` = Notfallweg erzwingen, `O` = weitere Optionen (Zielordner, Index-Korrektur aus).
-4. Neben dem Original entstehen `<Name>_repariert.mdb` und `<Name>_repariert.log`. Gibt es die schon, wird hochgezählt: `_repariert_2`, `_3` …
-5. Die neue Datei in Access öffnen und einmal „Datenbanktools → Datenbank komprimieren und reparieren“ ausführen, danach ist sie wieder kleiner.
+2. Doppelklicken und im Startmenü wählen (Enter = 1): `[1]` Reparieren, `[2]` Nur prüfen, `[3]` Alle Datenbanken im Ordner reparieren, `[O]` weitere Optionen (Zielordner, Notfallweg erzwingen, Index-Korrektur aus). Bei 1 die Nummer der Datei eingeben. Liegt nur eine Datenbank im Ordner, reicht Enter. Man kann auch eine oder mehrere Datenbanken auf die `.cmd` ziehen (dann gibt es nur 1 und 2) oder während der Abfrage eine Datei ins Fenster ziehen. Bei mehreren Dateien läuft jede für sich mit eigenem Protokoll, am Ende steht eine Übersicht.
+3. Neben dem Original entstehen `<Name>_repariert.mdb` und `<Name>_repariert.log`. Gibt es die schon, wird hochgezählt: `_repariert_2`, `_3` …
+4. Die neue Datei in Access öffnen und einmal „Datenbanktools → Datenbank komprimieren und reparieren“ ausführen, danach ist sie wieder kleiner.
 
 Das Original wird nie verändert. Schlägt etwas fehl, entsteht keine `_repariert`-Datei, nur `<Name>_reparatur_fehler.log` neben dem Original (bzw. im Zielordner).
 
-Für Verknüpfungen und Automatisierung gibt es Schalter, `MDB_reparieren.cmd /?` zeigt sie. Mit Schaltern entfällt die Frage aus Schritt 3.
+Für Verknüpfungen und Automatisierung gibt es Schalter, `MDB_reparieren.cmd /?` zeigt sie. Mit Schaltern entfällt das Startmenü.
 
 | Schalter | Wirkung |
 | --- | --- |
@@ -37,21 +36,25 @@ Für Verknüpfungen und Automatisierung gibt es Schalter, `MDB_reparieren.cmd /?
 | `/notfall` | Notfallweg erzwingen, Komprimieren überspringen |
 | `/ohneindex` | Den Index `Id` für `STOERUNG` nicht anlegen |
 | `/ziel:<Ordner>` | Ergebnis und Protokoll in diesen Ordner (wird angelegt, relativ zum Ordner der Datenbank) |
-| `/kennwort:<Wort>` | Kennwort einer geschützten Datenbank, steht nie im Protokoll; die reparierte Datei bekommt dasselbe Kennwort |
+| `/kennwort:<Wort>` | Kennwort einer geschützten Datenbank für alle angegebenen Dateien, steht nie im Protokoll; die reparierte Datei bekommt dasselbe Kennwort. Das Wort steht im Klartext in der Prozessliste, deshalb besser weglassen: das Skript fragt dann verdeckt danach |
 | `/ohnepause` | Keine Rückfragen, am Ende keine Pause |
 
-Beispiel: `MDB_reparieren.cmd "D:\Daten\STOER2000.mdb" /ziel:D:\Repariert /ohnepause`. Werte mit Leer- oder Sonderzeichen in Anführungszeichen setzen. Rückgabewert: 0 = fertig, 1 = abgebrochen oder fehlgeschlagen, 2 = `/pruefen` hat Fehler gefunden.
+Beispiel: `MDB_reparieren.cmd "D:\Daten\STOER2000.mdb" "D:\Daten\ANDERE.mdb" /ziel:D:\Repariert /ohnepause`. Werte mit Leer- oder Sonderzeichen in Anführungszeichen setzen. Rückgabewert: 0 = alles fertig, 1 = eine Datei scheiterte, wurde abgebrochen oder nicht gefunden, 2 = `/pruefen` hat Fehler gefunden.
+
+**Rückfragen bei Risiken** (nur mit Terminal): Sperrdatei vorhanden (`[W]arten` bis sie weg ist, `[T]rotzdem` als Schnappschuss oder `[A]bbrechen`) und ein Notfallweg, bei dem etwas verloren ginge (`J` = trotzdem, Enter = abbrechen, die Datei zählt dann als „abgebrochen“). Mit `/notfall` ist der Verlust ausdrücklich gewünscht, mit `/ohnepause` ohne `/notfall` gilt „nein“, damit nichts unbemerkt verloren geht.
+
+**Kennwort:** Ist die Datenbank kennwortgeschützt und ohne `/kennwort:` gestartet, fragt das Skript bis zu dreimal danach (verdeckte Eingabe). Das Kennwort steht nie im Protokoll. Die reparierte Datei bekommt es zurück; klappt das nicht, meldet das Skript, dass es in Access neu gesetzt werden muss.
 
 ## Was passiert
 
-1. Vorprüfung, bevor etwas kopiert wird: Sperrdatei (`.ldb`/`.laccdb`, dazu ob die Datei wirklich geöffnet ist), Lesbarkeit und Schreibschutz, Dateikopf (`Standard Jet DB`/`Standard ACE DB`, Version von Jet 3 bis ACE 16, passt die Endung), abgeschnittene Datei (Länge kein Vielfaches der Seitengröße), Größe (ab 1,8 GB Warnung, über 2 GB Abbruch), Schreibrecht im Zielordner und freier Platz (`%TEMP%` dreimal die Dateigröße, Zielordner anderthalbmal).
+1. Vorprüfung, bevor etwas kopiert wird: Sperrdatei (`.ldb`/`.laccdb`, dazu ob die Datei wirklich geöffnet ist), Lesbarkeit und Schreibschutz, Dateikopf (`Standard Jet DB`/`Standard ACE DB`, Version von Jet 3 bis ACE 16, passt die Endung), abgeschnittene Datei (Länge kein Vielfaches der Seitengröße), Größe (ab 1,8 GB Warnung, über 2 GB Abbruch), Schreibrecht im Zielordner und freier Platz (`%TEMP%` dreimal die Dateigröße, Zielordner anderthalbmal; Netzwerkpfade werden nicht geprüft).
 2. Kopie der Datenbank in `%TEMP%` anlegen und per SHA-256 prüfen, dass sie dem Original gleicht.
-3. Tabellen, Indizes und Abfragen auslesen und jede Zeile jeder Tabelle lesen. Gemeldet werden unlesbare Zeilen (wie viele vor dem Fehler lesbar waren), Zeilenzahl laut Tabelle ungleich lesbaren Zeilen, doppelte Werte in AutoWert-Spalten (zerstören typischerweise den Primärschlüssel), ein fehlender Index `Id` bei `STOERUNG` und eine `MSysCompactError`-Tabelle von einem früheren verlustreichen Komprimieren. Bei Kennwortfehlern fragt das Skript nach dem Kennwort oder nennt `/kennwort:…`.
-4. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA.
-5. **Notfallweg**, nur wenn Schritt 4 scheitert oder mit `/notfall`: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen und Abfragen übertragen.
+3. Tabellen, Indizes und Abfragen auslesen und jede Zeile jeder Tabelle lesen. Gemeldet werden unlesbare Zeilen (wie viele vor dem Fehler lesbar waren), Zeilenzahl laut Tabelle ungleich lesbaren Zeilen, doppelte Werte in AutoWert-Spalten (zerstören typischerweise den Primärschlüssel), ein fehlender Index `Id` bei `STOERUNG` und eine `MSysCompactError`-Tabelle von einem früheren verlustreichen Komprimieren. Verknüpfte Tabellen werden gemeldet, aber nicht geprüft. Bei Kennwortfehlern fragt das Skript nach dem Kennwort oder nennt `/kennwort:…`.
+4. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA. Verwirft die Engine dabei beschädigte Datensätze (`MSysCompactError` hat neue Einträge), gilt der Hauptweg als gescheitert und es geht mit dem Notfallweg weiter, damit nichts still verloren geht.
+5. **Notfallweg**, nur wenn Schritt 4 scheitert oder mit `/notfall`: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen, Abfragen und verknüpfte Tabellen übertragen. Spalten mit einem Typ ohne Gegenstück (etwa Mehrwertfelder) lässt das Skript aus und meldet sie. Gibt es etwas, das dabei verloren ginge, fragt es vorher nach.
 6. Bei `STOERUNG` den Index `Id` auf `ID` anlegen, falls er fehlt (nicht mit `/ohneindex`). Das Störungsprogramm erwartet ihn, sonst meldet Access „Id ist in dieser Tabelle kein Index“.
 7. Hatte das Original ein Kennwort, bekommt die reparierte Datei dasselbe.
-8. Prüfen: Spalten, Zeilenzahl und eine Prüfsumme jeder Zeile über alle Spalten müssen gleich sein, die Reihenfolge der Zeilen ist egal.
+8. Prüfen: Spalten, Zeilenzahl und eine Prüfsumme jeder Zeile über alle Spalten müssen gleich sein, die Reihenfolge der Zeilen ist egal (ausgelassene Spalten zählen auf beiden Seiten nicht mit).
 9. Erst dann die Datei neben das Original (oder in den Zielordner) legen.
 
 Mit `/pruefen` laufen nur die Schritte 1 bis 3, dazu ein Probe-Komprimieren im Temp-Ordner samt Vergleich aus Schritt 8. So sieht man vorher, ob der Hauptweg klappt.
@@ -60,7 +63,7 @@ Jeder Schritt steht mit Uhrzeit, Details und Dauer im Fenster und im Protokoll. 
 
 ## Was verloren gehen kann
 
-Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Das Skript nennt sie dann einzeln, die Web-Seite warnt schon vorher.
+Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Ebenso fehlen ausgelassene Spalten, und ohne DAO auch die verknüpften Tabellen. Das Skript nennt alles einzeln, die Web-Seite warnt schon vorher.
 
 Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.
 
@@ -69,7 +72,7 @@ Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Ei
 - Windows 10 oder 11. PowerShell 5.1 ist dort immer dabei.
 - Für `.mdb` reicht Windows selbst. Ohne Access nimmt das Skript Jet und DAO 3.6 von Windows und startet sich dafür selbst in 32 Bit neu.
 - Für `.accdb` braucht es Access oder die kostenlose „Microsoft Access Database Engine“.
-- Im Ordner der Datenbank (oder im Ordner aus `/ziel:`) muss man schreiben dürfen. Das prüft das Skript am Anfang.
+- Im Ordner der Datenbank (oder im Ordner aus `/ziel:`) muss man schreiben dürfen. Das prüft das Skript am Anfang, ebenso den freien Platz.
 
 Ist das Kompilieren gesperrt, wie auf manchen Firmen-PCs, kopiert es ohne kompilierten Teil weiter. Das ist etwas langsamer, das Protokoll zeigt den Modus an.
 

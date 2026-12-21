@@ -157,10 +157,12 @@ describe("DiagnosisPanel", () => {
 
     fireEvent.drop(dropZone, { dataTransfer: { files: [database("a.mdb"), database("b.mdb")] } });
     expect(screen.getByRole("alert")).toHaveTextContent(MULTIPLE_FILES);
+    expect(dropZone).toHaveClass(styles.dropInvalid);
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.drop(dropZone, { dataTransfer: { files: [] } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(dropZone).not.toHaveClass(styles.dropInvalid);
     expect(create).not.toHaveBeenCalled();
 
     fireEvent.drop(dropZone, { dataTransfer: { files: [database("a.mdb"), database("b.mdb")] } });

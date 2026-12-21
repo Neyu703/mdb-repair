@@ -7,7 +7,7 @@ import styles from "./DiagnosisPanel.module.scss";
 export function FailedReport({ error, findings }: { error: string; findings: Finding[] }): JSX.Element {
   return (
     <>
-      <p className={styles.error} role="alert">{error}</p>
+      <p className={styles.error} role="alert"><span aria-hidden="true">✕ </span>{error}</p>
       {findings.length > 0 && <FindingList findings={findings} label="Befunde zum Dateikopf" />}
     </>
   );

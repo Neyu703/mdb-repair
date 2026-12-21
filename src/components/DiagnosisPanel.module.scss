@@ -1,20 +1,35 @@
 @use "panel" as *;
 @use "@neyu703/react-lib/scss/mixins" as *;
 
+// Main area: the big surface of the page
 .panel {
-    @include panel;
+    @include card;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+
+    @media (min-width: 600px) {
+        padding: 32px;
+    }
+
+    h2 {
+        @include title;
+        letter-spacing: 0;
+    }
 }
 
 .lead {
     @include lead;
 }
 
+// The drop zone is the strong signifier of this area: idle, hover, dragging, error
 .drop {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    padding: 28px 16px;
+    gap: 16px;
+    padding: 40px 16px;
     border: 2px dashed var(--separator);
     border-radius: var(--radius-card);
     background: var(--fill);
@@ -22,30 +37,60 @@
     transition:
         border-color 140ms ease,
         background-color 140ms ease;
-}
 
-.dropActive {
-    border-color: var(--tint);
-    background: color-mix(in srgb, var(--tint) 10%, transparent);
+    @media (hover: hover) {
+        &:hover {
+            border-color: var(--tint);
+            background: var(--fill-hover);
+        }
+    }
+
+    @media (prefers-contrast: more) {
+        border-color: var(--label);
+    }
 }
 
 .dropText {
-    @include subhead;
+    @include body;
+    font-weight: 600;
+    color: var(--label);
+}
+
+.drop.dropInvalid,
+.drop.dropInvalid:hover {
+    border-color: var(--red);
+}
+
+.dropActive,
+.dropActive:hover {
+    border-style: solid;
+    border-color: var(--tint);
+    background: color-mix(in srgb, var(--tint) 12%, transparent);
 }
 
 .result {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding-top: 12px;
+    gap: 16px;
+    padding-top: 24px;
     border-top: 1px solid var(--separator);
 }
 
 .resultHeader {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+
+    :global(.button) {
+        flex: none;
+    }
+
+    @media (pointer: coarse) {
+        :global(.button-small) {
+            min-height: 44px;
+        }
+    }
 }
 
 .fileInfo {
@@ -60,13 +105,26 @@
     @include footnote;
 }
 
+.fileMeta {
+    font-variant-numeric: tabular-nums;
+}
+
 .fileName {
-    @include headline;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 400;
     overflow-wrap: anywhere;
 }
 
+// Plain --red misses 4.5:1 on white; mixing in the label colour darkens it in light and keeps it readable in dark
 .error {
-    color: var(--red);
+    color: color-mix(in srgb, var(--red) 70%, var(--label));
+
+    @media (prefers-contrast: more) {
+        color: var(--label);
+        font-weight: 600;
+    }
 }
 
 .changed {

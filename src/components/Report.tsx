@@ -2,7 +2,6 @@ import type { JSX } from "react";
 import { StatusPill } from "@neyu703/react-lib";
 import { totalLost } from "../core/report";
 import type { Diagnosis, IncidentTable, LostObjects } from "../core/report";
-import { DownloadButton } from "./DownloadButton";
 import { ExportBar } from "./ExportBar";
 import type { ExportInput } from "./exportReport";
 import { FileFactsList } from "./FileFactsList";
@@ -28,7 +27,7 @@ function incidentNote(report: Diagnosis): string | null {
 function Verdict({ report }: { report: Diagnosis }): JSX.Element {
   return (
     <div className={styles.verdict}>
-      <StatusPill tone={report.verdict === "rescuable" ? "ok" : "warn"}>{VERDICT_LABELS[report.verdict]}</StatusPill>
+      <StatusPill tone={report.verdict === "rescuable" ? "ok" : "warn"} className={styles.verdictPill}>{VERDICT_LABELS[report.verdict]}</StatusPill>
       <p>{VERDICT_TEXTS[report.verdict]}</p>
     </div>
   );
@@ -38,8 +37,11 @@ function NextStep(): JSX.Element {
   return (
     <div className={styles.nextStep}>
       <strong>So reparierst du die Datei</strong>
-      <p>Skript herunterladen, neben die Datenbank legen und doppelklicken. Neben dem Original entsteht eine Kopie mit dem Zusatz <code>_repariert</code>.</p>
-      <DownloadButton />
+      <p>
+        Lade das Skript im Bereich „Reparieren“ herunter und leg es neben die Datenbank. Neben dem Original entsteht eine Kopie mit dem Zusatz <code>_repariert</code>.
+        Im Skript-Menü prüft „2 = nur prüfen“ zusätzlich Indizes und Abfragen und macht einen Probe-Compact, ohne eine reparierte Datei anzulegen.
+      </p>
+      <a href="#repair">Zum Bereich „Reparieren“</a>
     </div>
   );
 }

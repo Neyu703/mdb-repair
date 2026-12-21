@@ -1,5 +1,9 @@
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
+// The latin subsets carry no unicode-range, so only latin is loaded (it covers German)
+import "@fontsource/ibm-plex-sans/latin-400.css";
+import "@fontsource/ibm-plex-sans/latin-600.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
 import { App } from "./components/App";
 import { createAppStore } from "./store/diagnosis";
 import type { OptionsStorage } from "./store/options";

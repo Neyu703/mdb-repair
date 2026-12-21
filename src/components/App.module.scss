@@ -1,28 +1,117 @@
+@use "panel" as *;
 @use "@neyu703/react-lib/scss/mixins" as *;
 
 .page {
     padding-top: calc(var(--safe-top) + 32px);
     padding-bottom: calc(var(--safe-bottom) + 48px);
+
+    // Two columns need more room than the react-lib content width
+    @media (min-width: 840px) {
+        --content-width: 1040px;
+    }
+
+    @media (min-width: 1200px) {
+        --content-width: 1160px;
+        padding-top: calc(var(--safe-top) + 48px);
+    }
 }
 
 .header {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin-bottom: 24px;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 32px;
 
     h1 {
         @include title-large;
+        font-size: clamp(28px, 4.5vw, 40px);
+        line-height: 1.15;
+        letter-spacing: -0.01em;
         text-wrap: balance;
-    }
-
-    p {
-        @include subhead;
     }
 }
 
+// The real Access error as a log line: what the visitor has just seen
+.message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    max-width: 100%;
+    padding: 8px 12px;
+    border-radius: var(--radius-control);
+    background: var(--fill);
+    overflow-wrap: anywhere;
+
+    code {
+        font-size: 15px;
+        line-height: 22px;
+    }
+}
+
+.messageLabel {
+    @include footnote;
+}
+
+.purpose {
+    @include lead;
+    font-size: 17px;
+    line-height: 26px;
+    color: var(--label);
+}
+
+// DOM order = reading and tab order: check, repair, procedure. Areas only move the procedure beside the repair pane.
 .panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "check"
+        "repair"
+        "procedure";
+    gap: 40px;
+    align-items: start;
+
+    @media (min-width: 840px) {
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        grid-template-areas:
+            "check repair"
+            "procedure repair";
+        gap: 40px 32px;
+    }
+
+    @media (min-width: 1200px) {
+        column-gap: 48px;
+    }
+}
+
+.check {
+    grid-area: check;
+}
+
+.repair {
+    grid-area: repair;
+
+    // Stays in view while the left column scrolls; only with enough height, no inner scrolling
+    @media (min-width: 1200px) and (min-height: 760px) {
+        position: sticky;
+        top: 32px;
+    }
+}
+
+.procedure {
+    grid-area: procedure;
+}
+
+.footer {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 4px;
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid var(--separator);
+
+    p {
+        @include note;
+    }
 }

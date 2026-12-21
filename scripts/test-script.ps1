@@ -44,7 +44,8 @@ foreach ($node in $newSyntax) { $failures.Add("PS-5.1-fremd: '$($node.Extent.Tex
 # Defines selected top-level functions of the script here; the main flow is not run.
 $wanted = 'Split-ArgumentString', 'ConvertFrom-Arguments', 'Get-ModeName', 'Get-OptionsSummary', 'ConvertFrom-DatabaseHeader',
   'Get-ExtensionHint', 'ConvertTo-ConnectionValue', 'Get-ConnectionString', 'Get-DaoConnect', 'Test-PasswordError',
-  'Get-OpenErrorHint', 'Compare-TableFingerprint', 'Get-FreeTargetPath', 'Resolve-OutputFolder', 'Format-Size', 'Format-Duration'
+  'Get-OpenErrorHint', 'Compare-TableFingerprint', 'Get-FreeTargetPath', 'Resolve-OutputFolder', 'Format-Size', 'Format-Duration',
+  'Resolve-GivenPaths', 'Get-RunOutcome', 'Get-ExitCode'
 $definitions = $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)
 foreach ($definition in $definitions) {
   if ($definition.Name -in $wanted) { . ([scriptblock]::Create($definition.Extent.Text)) }
@@ -130,6 +131,53 @@ try {
   Assert-Equal (Join-Path $temp 'aus') (Resolve-OutputFolder $source 'aus') '/ziel relativ zum Ordner der Datenbank'
 } finally { [IO.Directory]::Delete($temp, $true) }
 Assert-Equal '1.5 MB' ((Format-Size 1.5MB) -replace ',', '.') 'Größe MB'
+
+# Several files: each path is its own run, unquoted paths with blanks are joined as a last resort
+$temp = Join-Path ([IO.Path]::GetTempPath()) ('mdb_test_' + [Guid]::NewGuid().ToString('N'))
+[void][IO.Directory]::CreateDirectory($temp)
+try {
+  $first = Join-Path $temp 'eins.mdb'
+  $second = Join-Path $temp 'zwei.mdb'
+  $spaced = Join-Path $temp 'drei vier.mdb'
+  foreach ($file in $first, $second, $spaced) { [IO.File]::WriteAllText($file, '') }
+  $given = Resolve-GivenPaths @($first, $second)
+  Assert-Equal @($first, $second) $given.Found 'zwei Dateien einzeln'
+  Assert-Equal 0 @($given.Missing).Count 'nichts fehlt'
+  $given = Resolve-GivenPaths @($first, (Join-Path $temp 'nicht da.mdb'))
+  Assert-Equal @($first) $given.Found 'eine gefunden'
+  Assert-Equal @((Join-Path $temp 'nicht da.mdb')) $given.Missing 'eine fehlt'
+  $parts = @((Join-Path $temp 'drei'), 'vier.mdb')
+  $given = Resolve-GivenPaths $parts
+  Assert-Equal @($spaced) $given.Found 'Pfad mit Leerzeichen ohne Anführungszeichen'
+  Assert-Equal 0 @($given.Missing).Count 'zusammengesetzter Pfad fehlt nicht'
+  $given = Resolve-GivenPaths @($first, $spaced)
+  Assert-Equal @($first, $spaced) $given.Found 'Pfad mit Leerzeichen in Anführungszeichen'
+} finally { [IO.Directory]::Delete($temp, $true) }
+
+# Outcome and exit code over several files
+function New-Result([bool]$Succeeded, [bool]$CheckOnly, [string]$RepairMode, [int]$Errors, [int]$Warnings, [bool]$Cancelled = $false) {
+  return [pscustomobject]@{ Succeeded = $Succeeded; CheckOnly = $CheckOnly; RepairMode = $RepairMode; Errors = $Errors; Warnings = $Warnings; Cancelled = $Cancelled }
+}
+$compacted = New-Result $true $false 'compact' 0 0
+$rebuilt = New-Result $true $false 'rebuild' 0 2
+$failed = New-Result $false $false '' 1 0
+$declined = New-Result $false $false 'rebuild' 0 1 $true
+$checkFine = New-Result $true $true '' 0 0
+$checkWarn = New-Result $true $true '' 0 1
+$checkBad = New-Result $true $true '' 2 0
+Assert-Equal 'repariert' (Get-RunOutcome $compacted) 'Ergebnis Hauptweg'
+Assert-Equal 'repariert (Notfallweg)' (Get-RunOutcome $rebuilt) 'Ergebnis Notfallweg'
+Assert-Equal 'fehlgeschlagen' (Get-RunOutcome $failed) 'Ergebnis Fehler'
+Assert-Equal 'abgebrochen' (Get-RunOutcome $declined) 'Ergebnis abgelehnt'
+Assert-Equal 'Prüfung: in Ordnung' (Get-RunOutcome $checkFine) 'Ergebnis Prüfung ok'
+Assert-Equal 'Prüfung: Warnungen' (Get-RunOutcome $checkWarn) 'Ergebnis Prüfung Warnungen'
+Assert-Equal 'Prüfung: Fehler gefunden' (Get-RunOutcome $checkBad) 'Ergebnis Prüfung Fehler'
+Assert-Equal 0 (Get-ExitCode @($compacted, $rebuilt, $checkWarn) 0) 'Exit 0'
+Assert-Equal 1 (Get-ExitCode @($compacted, $failed) 0) 'Exit 1 bei Fehlschlag'
+Assert-Equal 1 (Get-ExitCode @($declined) 0) 'Exit 1 bei Abbruch'
+Assert-Equal 1 (Get-ExitCode @($compacted) 1) 'Exit 1 bei fehlender Datei'
+Assert-Equal 2 (Get-ExitCode @($compacted, $checkBad) 0) 'Exit 2 bei Prüfungsfehlern'
+Assert-Equal 1 (Get-ExitCode @($failed, $checkBad) 0) 'Fehlschlag geht vor Prüfungsfehler'
 
 Write-Host ("{0} Prüfungen bestanden, {1} fehlgeschlagen" -f $passed, $failures.Count)
 foreach ($failure in $failures) { Write-Host "  FEHLER $failure" -ForegroundColor Red }
