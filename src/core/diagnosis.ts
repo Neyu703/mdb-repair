@@ -58,7 +58,8 @@ export function runChecks(reader: Reader, data: Uint8Array | ArrayBuffer, option
     if (output.incidentTable !== undefined) incidentTable = output.incidentTable;
   }
   const sorted = sortFindings(CHECK_IDS.flatMap((id) => findings[id]));
-  return { verdict: verdictOf(sorted), file: fileFacts(bytes), tables, findings: sorted, lost, incidentTable, checks: checks.map(({ id }) => id) };
+  const ids = checks.map(({ id }) => id);
+  return { verdict: verdictOf(sorted, ids), file: fileFacts(bytes), tables, findings: sorted, lost, incidentTable, checks: ids };
 }
 
 /** Opens the bytes and runs the enabled checks; throws when the file cannot be opened at all. */
