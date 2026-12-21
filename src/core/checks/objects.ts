@@ -1,6 +1,8 @@
 import type { Finding, LostObjects } from "../report";
+import type { MessageKey } from "../message";
 import { describeError } from "../readErrors";
-import { errorText, plural, quoteList } from "../text";
+import { message, messageList, quotedList } from "../message";
+import { errorText } from "../text";
 import { finding } from "./types";
 import type { Check, CheckContext, CheckOutput, Reader } from "./types";
 
@@ -47,13 +49,13 @@ function linkFindings(catalog: CatalogRow[]): Finding[] {
   const linked = catalog.filter(({ Type }) => Type === LINK);
   const odbc = catalog.filter(({ Type }) => Type === ODBC_LINK);
   const sources = [...new Set(linked.map(({ Database }) => Database).filter((path): path is string => Boolean(path)))];
-  const from = sources.length > 0 ? ` Sie stammen aus ${quoteList(sources, 3)}.` : "";
+  const from = sources.length > 0 ? message("objects.linkedFrom", { sources: quotedList(sources, 3) }) : "";
   return [
     ...(linked.length > 0
-      ? [finding("objects", "warning", "Verknüpfte Tabellen", `${plural(linked.length, "Tabelle liegt", "Tabellen liegen")} nicht in dieser Datei: ${quoteList(names(linked))}.${from} Ihre Daten prüft und repariert dieses Werkzeug nicht, die verknüpfte Datei gesondert prüfen.`)]
+      ? [finding("objects", "warning", "objects.linked", { values: { located: message("objects.notInFile", { count: linked.length }), names: quotedList(names(linked)), from } })]
       : []),
     ...(odbc.length > 0
-      ? [finding("objects", "warning", "ODBC-verknüpfte Tabellen", `${plural(odbc.length, "Tabelle liegt", "Tabellen liegen")} auf einem Datenbankserver: ${quoteList(names(odbc))}. Ihre Daten liegen nicht in dieser Datei und werden hier weder geprüft noch repariert.`)]
+      ? [finding("objects", "warning", "objects.odbc", { values: { located: message("objects.onServer", { count: odbc.length }), names: quotedList(names(odbc)) } })]
       : []),
   ];
 }
@@ -61,19 +63,19 @@ function linkFindings(catalog: CatalogRow[]): Finding[] {
 function leftoverFindings(catalog: CatalogRow[]): Finding[] {
   const leftovers = catalog.filter(({ Name, Type }) => Type === TABLE && Name.toUpperCase().startsWith("~TMP"));
   if (leftovers.length === 0) return [];
-  return [finding("objects", "info", "Reste abgebrochener Vorgänge", `${quoteList(names(leftovers))}: Access legt solche Tabellen beim Bearbeiten an und räumt sie beim Komprimieren weg. Bleiben sie stehen, wurde Access zuvor nicht sauber beendet.`)];
+  return [finding("objects", "info", "objects.leftovers", { values: { names: quotedList(names(leftovers)) } })];
 }
 
 function fallbackFinding(lost: LostObjects): Finding[] {
-  const parts: [number, string, string][] = [
-    [lost.forms, "Formular", "Formulare"],
-    [lost.reports, "Bericht", "Berichte"],
-    [lost.macros, "Makro", "Makros"],
-    [lost.modules, "VBA-Modul", "VBA-Module"],
+  const parts: [number, MessageKey][] = [
+    [lost.forms, "units.forms"],
+    [lost.reports, "units.reports"],
+    [lost.macros, "units.macros"],
+    [lost.modules, "units.modules"],
   ];
-  const atRisk = parts.filter(([count]) => count > 0).map(([count, one, many]) => plural(count, one, many));
+  const atRisk = parts.filter(([count]) => count > 0).map(([count, key]) => message(key, { count }));
   if (atRisk.length === 0) return [];
-  return [finding("objects", "info", "Nur der Hauptweg behält alles", `Scheitert die Access-Engine und das Skript nimmt den Notfallweg, fehlen danach: ${atRisk.join(", ")}.`)];
+  return [finding("objects", "info", "objects.fallback", { values: { atRisk: messageList(atRisk) } })];
 }
 
 function run({ reader }: CheckContext): CheckOutput {
@@ -84,9 +86,7 @@ function run({ reader }: CheckContext): CheckOutput {
   } catch (error) {
     return {
       lost: null,
-      findings: [
-        finding("objects", "warning", "Objektverzeichnis nicht lesbar", `Ob es Abfragen, Formulare, VBA, Beziehungen oder verknüpfte Tabellen gibt, lässt sich nicht sagen. Auf dem Notfallweg kann das Reparaturskript deshalb Objekte verlieren. ${describeError(errorText(error))}`),
-      ],
+      findings: [finding("objects", "warning", "objects.catalogUnreadable", { values: { described: describeError(errorText(error)) } })],
     };
   }
 }

@@ -1,5 +1,6 @@
 import { configureStore, createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
+import type { Message } from "../core/message";
 import type { CheckOptions, Diagnosis, Finding } from "../core/report";
 import { optionsReducer, readOptions, writeOptions } from "./options";
 import type { OptionsStorage } from "./options";
@@ -12,7 +13,7 @@ export type ScanState =
   | { status: "idle" }
   | { status: "reading"; file: FileInfo; options: CheckOptions }
   | { status: "ready"; file: FileInfo; options: CheckOptions; report: Diagnosis }
-  | { status: "failed"; file: FileInfo; options: CheckOptions; error: string; findings: Finding[] };
+  | { status: "failed"; file: FileInfo; options: CheckOptions; error: Message; findings: Finding[] };
 
 type Scanned = { file: FileInfo; options: CheckOptions };
 
@@ -25,7 +26,7 @@ const scan = createSlice({
       status: "ready",
       ...payload,
     }),
-    failed: (_state, { payload }: PayloadAction<Scanned & { error: string; findings: Finding[] }>): ScanState => ({
+    failed: (_state, { payload }: PayloadAction<Scanned & { error: Message; findings: Finding[] }>): ScanState => ({
       status: "failed",
       ...payload,
     }),

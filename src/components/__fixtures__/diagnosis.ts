@@ -1,3 +1,4 @@
+import { message } from "../../core/message";
 import { CHECK_IDS, DEFAULT_OPTIONS } from "../../core/report";
 import type { CheckOptions, Diagnosis, FileFacts, Finding, LostObjects, TableReport } from "../../core/report";
 import type { FileInfo } from "../../store/diagnosis";
@@ -26,8 +27,8 @@ export const table = (overrides: Partial<TableReport> = {}): TableReport => ({
 export const finding = (overrides: Partial<Finding> = {}): Finding => ({
   check: "values",
   severity: "warning",
-  title: "Unmögliches Datum",
-  detail: "Ein Datum liegt vor dem Jahr 100.",
+  title: message("values.impossibleDate.title"),
+  detail: message("values.impossibleDate.detail", { affected: "1 value is affected", row: 1 }),
   ...overrides,
 });
 
@@ -42,6 +43,6 @@ export const diagnosis = (overrides: Partial<Diagnosis> = {}): Diagnosis => ({
   ...overrides,
 });
 
-export const fileInfo = (overrides: Partial<FileInfo> = {}): FileInfo => ({ name: "Kunden.mdb", size: 14_155_776, modified: 1_700_000_000_000, ...overrides });
+export const fileInfo = (overrides: Partial<FileInfo> = {}): FileInfo => ({ name: "Customers.mdb", size: 14_155_776, modified: 1_700_000_000_000, ...overrides });
 
 export const options = (overrides: Partial<CheckOptions> = {}): CheckOptions => ({ ...DEFAULT_OPTIONS, ...overrides });

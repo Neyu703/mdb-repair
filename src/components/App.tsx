@@ -1,4 +1,7 @@
 import type { JSX } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { i18nController } from "../i18n";
+import { LanguageSwitcher } from "../i18n/shared/LanguageSwitcher";
 import { DiagnosisPanel } from "./DiagnosisPanel";
 import { Procedure } from "./Procedure";
 import { RepairPanel } from "./RepairPanel";
@@ -7,14 +10,18 @@ import styles from "./App.module.scss";
 export const REPOSITORY_URL = "https://github.com/Neyu703/mdb-repair";
 
 export function App({ createWorker }: { createWorker?: () => Worker }): JSX.Element {
+  const { t } = useTranslation();
   return (
     <main className={`container ${styles.page}`}>
       <header className={styles.header}>
-        <h1>Access-Datenbank reparieren</h1>
+        <div className={styles.topline}>
+          <LanguageSwitcher controller={i18nController} label={t("language.label")} names={{ en: t("language.name.en"), de: t("language.name.de") }} />
+        </div>
+        <h1>{t("app.title")}</h1>
         <p className={styles.message}>
-          <span className={styles.messageLabel}>Access meldet:</span> <code>„Id“ ist in dieser Tabelle kein Index.</code>
+          <span className={styles.messageLabel}>{t("app.accessReports")}</span> <code>{t("app.accessMessage")}</code>
         </p>
-        <p className={styles.purpose}>Du prüfst die Datei im Browser und reparierst sie mit einem Windows-Skript. Das Original bleibt unverändert.</p>
+        <p className={styles.purpose}>{t("app.purpose")}</p>
       </header>
       <div className={styles.panels}>
         <div className={styles.check}>
@@ -28,9 +35,9 @@ export function App({ createWorker }: { createWorker?: () => Worker }): JSX.Elem
         </div>
       </div>
       <footer className={styles.footer}>
-        <p>Läuft unter Windows 10 und 11 ohne Installation. Für <code>.accdb</code> braucht es Access oder die kostenlose Access Database Engine.</p>
-        <p>Beim ersten Start warnt Windows eventuell (SmartScreen): „Weitere Informationen → Trotzdem ausführen“.</p>
-        <p><a href={REPOSITORY_URL}>Quelltext auf GitHub</a></p>
+        <p><Trans i18nKey="app.footerRequirements" components={{ code: <code /> }} /></p>
+        <p>{t("app.footerSmartScreen")}</p>
+        <p><a href={REPOSITORY_URL}>{t("app.source")}</a></p>
       </footer>
     </main>
   );

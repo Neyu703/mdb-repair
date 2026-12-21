@@ -1,23 +1,25 @@
 import type { JSX } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { DownloadButton } from "./DownloadButton";
 import styles from "./RepairPanel.module.scss";
 
 export function RepairPanel(): JSX.Element {
+  const { t } = useTranslation();
   return (
     <section id="repair" className={styles.panel} aria-labelledby="repair-heading">
-      <h2 id="repair-heading">Reparieren</h2>
+      <h2 id="repair-heading">{t("repair.heading")}</h2>
       <p className={styles.lead}>
-        Das Windows-Skript repariert eine Kopie mit der Access-Engine, wie „Komprimieren und reparieren“, und prüft jede Zeile gegen das Original. Das Original bleibt unverändert.
+        {t("repair.lead")}
       </p>
       <DownloadButton />
       <ol className={styles.steps}>
-        <li>Das Skript neben die Datenbank legen. Du kannst auch eine oder mehrere Dateien auf das Skript ziehen.</li>
+        <li>{t("repair.step1")}</li>
         <li>
-          Doppelklicken und im Menü wählen: <kbd>1</kbd> = reparieren, <kbd>2</kbd> = nur prüfen, <kbd>3</kbd> = alle im Ordner. Ist die Datenbank durch ein Kennwort geschützt, fragt das Skript danach.
+          <Trans i18nKey="repair.step2" components={{ kbd: <kbd /> }} />
         </li>
-        <li>Die Datei mit dem Zusatz <code>_repariert</code> in Access öffnen und einmal „Komprimieren und reparieren“ ausführen.</li>
+        <li><Trans i18nKey="repair.step3" components={{ code: <code /> }} /></li>
       </ol>
-      <p className={styles.note}>Schließe vorher Access und das Programm, das die Datenbank nutzt. Sonst fragt das Skript nach.</p>
+      <p className={styles.note}>{t("repair.note")}</p>
     </section>
   );
 }

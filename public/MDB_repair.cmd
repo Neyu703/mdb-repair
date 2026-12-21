@@ -5,14 +5,14 @@ setlocal
 set "MDB_SELF=%~f0"
 set "MDB_NOPAUSE="
 rem "set" would print its own help for "/?", so that argument is translated before it reaches "set".
-set "MDB_ARGS=/hilfe"
+set "MDB_ARGS=/help"
 if "%~1"=="/?" goto :run
 set MDB_ARGS=%*
 :run
 setlocal EnableDelayedExpansion
-if defined MDB_ARGS if /i not "!MDB_ARGS:/ohnepause=!"=="!MDB_ARGS!" set "MDB_NOPAUSE=1"
+if defined MDB_ARGS if /i not "!MDB_ARGS:/nopause=!"=="!MDB_ARGS!" set "MDB_NOPAUSE=1"
 endlocal & set "MDB_NOPAUSE=%MDB_NOPAUSE%"
-title Access-Datenbank reparieren
+title Repair Access database
 "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:MDB_SELF, [Text.Encoding]::UTF8))"
 set "MDB_RC=%ERRORLEVEL%"
 if defined MDB_NOPAUSE exit /b %MDB_RC%
@@ -21,7 +21,7 @@ pause
 exit /b %MDB_RC%
 #>
 
-# Repairs an Access/Jet database that Access can no longer open ("... ist kein Index", compact fails).
+# Repairs an Access/Jet database that Access can no longer open ("... is not an index", compact fails).
 # Main path: compact a copy with the Access engine (DAO), which keeps everything, then add the index Id
 # the incident program expects. Fallback: rebuild tables, indexes, field properties, relationships and
 # queries in a new file (forms, reports, macros and VBA cannot be carried over there).
@@ -84,7 +84,7 @@ function Invoke-Step([string]$Label, [scriptblock]$Action) {
   try {
     $detail = & $Action
   } catch {
-    Write-Step '✕' ("{0}  fehlgeschlagen nach {1}" -f $Label, (Format-Duration $watch.Elapsed)) Red
+    Write-Step '✕' ("{0}  failed after {1}" -f $Label, (Format-Duration $watch.Elapsed)) Red
     throw
   }
   Write-Step '✓' ("{0}  {1}  ({2})" -f $Label, $detail, (Format-Duration $watch.Elapsed)) Green
@@ -98,35 +98,35 @@ function Save-Log([string]$Path) {
 
 function Show-Help {
   $text = @'
-  Aufruf:  MDB_reparieren.cmd [Datei …] [Schalter …]
+  Usage:  MDB_repair.cmd [file …] [switch …]
 
-  Ohne Schalter zeigt das Skript ein Startmenü: reparieren, nur prüfen oder alle Datenbanken im
-  Ordner reparieren. Mehrere Dateien lassen sich auf das Skript ziehen oder nacheinander angeben,
-  jede läuft für sich mit eigenem Protokoll, am Ende steht eine Übersicht.
+  Without switches the script shows a start menu: repair, check only, or repair all databases in
+  the folder. You can drag several files onto the script or list them one after another; each one
+  runs on its own with its own log, and an overview follows at the end.
 
-  /pruefen           Nur prüfen: alles lesen und testweise komprimieren, nichts reparieren.
-                     Es entsteht nur <Name>_pruefung.log.
-  /notfall           Notfallweg erzwingen: Tabellen neu aufbauen statt komprimieren.
-  /ohneindex         Den Index Id für STOERUNG nicht anlegen.
-  /ziel:<Ordner>     Ergebnis und Protokoll in diesen Ordner statt neben das Original.
-  /kennwort:<Wort>   Kennwort der Datenbank (für alle angegebenen Dateien). Steht nie im Protokoll,
-                     aber im Klartext in der Prozessliste. Besser weglassen: das Skript fragt dann
-                     bei einer geschützten Datei verdeckt danach.
-  /ohnepause         Keine Rückfragen und am Ende keine Pause (für Automatisierung).
-  /?                 Diese Hilfe.
+  /check             Check only: read everything and try a compact, repair nothing.
+                     Only <name>_check.log is created.
+  /fallback          Force the fallback route: rebuild the tables instead of compacting.
+  /noindex           Do not create the index Id for STOERUNG.
+  /target:<folder>   Put the result and the log into this folder instead of next to the original.
+  /password:<word>   Database password (for all given files). Never appears in the log, but
+                     in plain text in the process list. Better leave it out: the script then asks
+                     for it, hidden, when a file is protected.
+  /nopause           No questions and no pause at the end (for automation).
+  /?                 This help.
 
-  Werte mit Leer- oder Sonderzeichen in Anführungszeichen setzen: /ziel:"D:\Repariert neu"
-  Rückgabewert: 0 = fertig, 1 = abgebrochen oder fehlgeschlagen, 2 = Prüfung hat Fehler gefunden.
+  Put values with blanks or special characters in double quotes: /target:"D:\Repaired new"
+  Exit code: 0 = done, 1 = cancelled or failed, 2 = the check found errors.
 
-  Beispiele:
-    MDB_reparieren.cmd "D:\Daten\STOER2000.mdb" /pruefen
-    MDB_reparieren.cmd STOER2000.mdb /ziel:D:\Repariert /ohnepause
+  Examples:
+    MDB_repair.cmd "D:\Data\STOER2000.mdb" /check
+    MDB_repair.cmd STOER2000.mdb /target:D:\Repaired /nopause
 '@
   Write-Host $text
 }
 
 # Splits the raw argument string the way users expect from cmd: blanks separate, double quotes group
-# and are removed (also inside a token, e.g. /ziel:"D:\a b"). Backslashes stay literal, so "D:\x\" works.
+# and are removed (also inside a token, e.g. /target:"D:\a b"). Backslashes stay literal, so "D:\x\" works.
 function Split-ArgumentString([string]$Text) {
   $tokens = New-Object Collections.Generic.List[string]
   $current = New-Object Text.StringBuilder
@@ -162,37 +162,37 @@ function ConvertFrom-Arguments([string[]]$Tokens) {
     $colon = $name.IndexOf(':')
     if ($colon -ge 0) { $value = $name.Substring($colon + 1); $name = $name.Substring(0, $colon) }
     $name = $name.ToLowerInvariant()
-    if ($name -in 'ziel', 'kennwort') {
-      if (-not $value) { $options.Errors += "Schalter /$name braucht einen Wert, z. B. /${name}:…"; continue }
-      if ($name -eq 'ziel') { $options.TargetFolder = $value } else { $options.Password = $value }
+    if ($name -in 'target', 'password') {
+      if (-not $value) { $options.Errors += "Switch /$name needs a value, e.g. /${name}:…"; continue }
+      if ($name -eq 'target') { $options.TargetFolder = $value } else { $options.Password = $value }
       continue
     }
-    if ($null -ne $value) { $options.Errors += "Schalter /$name hat keinen Wert."; continue }
+    if ($null -ne $value) { $options.Errors += "Switch /$name takes no value."; continue }
     switch ($name) {
-      { $_ -in 'pruefen', 'prüfen' } { $options.CheckOnly = $true; break }
-      'notfall' { $options.ForceRebuild = $true; break }
-      'ohneindex' { $options.SkipIndexFix = $true; break }
-      'ohnepause' { $options.NoPause = $true; break }
-      { $_ -in '?', 'hilfe', 'h', 'help' } { $options.Help = $true; break }
-      default { $options.Errors += "Unbekannter Schalter: $token" }
+      'check' { $options.CheckOnly = $true; break }
+      'fallback' { $options.ForceRebuild = $true; break }
+      'noindex' { $options.SkipIndexFix = $true; break }
+      'nopause' { $options.NoPause = $true; break }
+      { $_ -in '?', 'h', 'help' } { $options.Help = $true; break }
+      default { $options.Errors += "Unknown switch: $token" }
     }
   }
   return $options
 }
 
 function Get-ModeName($Options) {
-  if ($Options.CheckOnly) { return 'nur prüfen' }
-  if ($Options.ForceRebuild) { return 'reparieren, Notfallweg erzwungen' }
-  return 'reparieren'
+  if ($Options.CheckOnly) { return 'check only' }
+  if ($Options.ForceRebuild) { return 'repair, fallback route forced' }
+  return 'repair'
 }
 
 # Lines describing the chosen options for console and log. Never contains the password itself.
 function Get-OptionsSummary($Options, [bool]$HasPassword) {
-  $lines = @("Modus: $(Get-ModeName $Options)")
-  if ($Options.SkipIndexFix) { $lines += 'Index Id für STOERUNG: wird nicht angelegt (/ohneindex)' }
-  if ($Options.TargetFolder) { $lines += "Zielordner: $($Options.TargetFolder)" }
-  if ($HasPassword) { $lines += 'Kennwort: angegeben (wird nicht protokolliert)' }
-  if ($Options.NoPause) { $lines += 'Ohne Rückfragen und Pause (/ohnepause)' }
+  $lines = @("Mode: $(Get-ModeName $Options)")
+  if ($Options.SkipIndexFix) { $lines += 'Index Id for STOERUNG: will not be created (/noindex)' }
+  if ($Options.TargetFolder) { $lines += "Target folder: $($Options.TargetFolder)" }
+  if ($HasPassword) { $lines += 'Password: given (not logged)' }
+  if ($Options.NoPause) { $lines += 'No questions and no pause (/nopause)' }
   return $lines
 }
 
@@ -201,33 +201,33 @@ function Get-OptionsSummary($Options, [bool]$HasPassword) {
 function Read-StartMenu($Options, [bool]$FilesGiven) {
   while ($true) {
     Write-Host ''
-    Write-Host '  Was soll passieren?'
-    Write-Host '    [1] Reparieren (Enter)'
-    Write-Host '    [2] Nur prüfen (nichts wird repariert, es entsteht nur ein Protokoll)'
-    if (-not $FilesGiven) { Write-Host '    [3] Alle Datenbanken im Ordner reparieren' }
-    Write-Host '    [O] Weitere Optionen (Zielordner, Notfallweg, Index-Korrektur)'
-    $answer = ([string](Read-Host '  Auswahl')).Trim().ToUpperInvariant()
+    Write-Host '  What should happen?'
+    Write-Host '    [1] Repair (Enter)'
+    Write-Host '    [2] Check only (nothing is repaired, only a log is created)'
+    if (-not $FilesGiven) { Write-Host '    [3] Repair all databases in the folder' }
+    Write-Host '    [O] More options (target folder, fallback route, index fix)'
+    $answer = ([string](Read-Host '  Choice')).Trim().ToUpperInvariant()
     if ($answer -in '', '1') { return $false }
     if ($answer -eq '2') { $Options.CheckOnly = $true; return $false }
     if ($answer -eq '3' -and -not $FilesGiven) { return $true }
     if ($answer -eq 'O') { Read-MoreOptions $Options; continue }
-    Write-Host '  Ungültige Eingabe.' -ForegroundColor Yellow
+    Write-Host '  Invalid input.' -ForegroundColor Yellow
   }
 }
 
 function Read-MoreOptions($Options) {
-  $current = if ($Options.TargetFolder) { $Options.TargetFolder } else { 'neben dem Original' }
-  $folder = ([string](Read-Host "  Zielordner (Enter = $current, Ordner auch hineinziehen)")).Trim().Trim('"')
+  $current = if ($Options.TargetFolder) { $Options.TargetFolder } else { 'next to the original' }
+  $folder = ([string](Read-Host "  Target folder (Enter = $current, you can also drag a folder in)")).Trim().Trim('"')
   if ($folder) { $Options.TargetFolder = $folder }
-  $rebuild = ([string](Read-Host '  Notfallweg erzwingen, Tabellen neu aufbauen statt komprimieren? (Enter = nein, J = ja)')).Trim().ToUpperInvariant()
-  $Options.ForceRebuild = ($rebuild -in 'J', 'JA')
-  $index = ([string](Read-Host '  Index Id für STOERUNG anlegen, falls er fehlt? (Enter = ja, N = nein)')).Trim().ToUpperInvariant()
+  $rebuild = ([string](Read-Host '  Force the fallback route, rebuild the tables instead of compacting? (Enter = no, Y = yes)')).Trim().ToUpperInvariant()
+  $Options.ForceRebuild = ($rebuild -in 'Y', 'YES')
+  $index = ([string](Read-Host '  Create the index Id for STOERUNG if it is missing? (Enter = yes, N = no)')).Trim().ToUpperInvariant()
   $Options.SkipIndexFix = ($index -eq 'N')
-  Write-Host ("  Optionen: {0}" -f ((Get-OptionsSummary $Options $false) -join ' · ')) -ForegroundColor DarkGray
+  Write-Host ("  Options: {0}" -f ((Get-OptionsSummary $Options $false) -join ' · ')) -ForegroundColor DarkGray
 }
 
 function Read-Password {
-  $secure = Read-Host '  Kennwort der Datenbank (Enter = abbrechen)' -AsSecureString
+  $secure = Read-Host '  Database password (Enter = cancel)' -AsSecureString
   $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer) }
   finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer) }
@@ -270,7 +270,7 @@ function Resolve-GivenPaths([string[]]$Tokens) {
 }
 
 function Get-FolderDatabases([string]$Folder) {
-  return @(Get-ChildItem -LiteralPath $Folder -File | Where-Object { $_.Extension -in '.mdb', '.accdb' -and $_.BaseName -notmatch '_repariert' } | Sort-Object Name)
+  return @(Get-ChildItem -LiteralPath $Folder -File | Where-Object { $_.Extension -in '.mdb', '.accdb' -and $_.BaseName -notmatch '_repaired' } | Sort-Object Name)
 }
 
 # The databases to process: given as arguments, all of the script's folder, or one picked from a list.
@@ -280,33 +280,33 @@ function Select-SourceFiles($Options, [bool]$Interactive, [bool]$AllInFolder) {
   $folder = Split-Path -Parent $env:MDB_SELF
   if (-not $AllInFolder -and @($Options.Paths).Count -gt 0) {
     $given = Resolve-GivenPaths $Options.Paths
-    foreach ($name in $given.Missing) { Write-Host "  Datei nicht gefunden: $name" -ForegroundColor Yellow }
+    foreach ($name in $given.Missing) { Write-Host "  File not found: $name" -ForegroundColor Yellow }
     $selection.Missing = @($given.Missing)
     if (@($given.Found).Count -gt 0) { $selection.Paths = @($given.Found); return $selection }
     if (-not $Interactive) { return $selection }
   } elseif (-not $AllInFolder -and -not $Interactive) {
-    throw 'Keine Datei angegeben. Mit /ohnepause muss die Datenbank als Argument übergeben werden.'
+    throw 'No file given. With /nopause the database must be passed as an argument.'
   }
   $candidates = @(Get-FolderDatabases $folder)
-  Write-Host "Datenbanken in $folder`n"
+  Write-Host "Databases in $folder`n"
   for ($index = 0; $index -lt $candidates.Count; $index++) {
-    Write-Host ("  [{0}] {1}  ({2:N1} MB, {3:dd.MM.yyyy HH:mm})" -f ($index + 1), $candidates[$index].Name, ($candidates[$index].Length / 1MB), $candidates[$index].LastWriteTime)
+    Write-Host ("  [{0}] {1}  ({2:N1} MB, {3:yyyy-MM-dd HH:mm})" -f ($index + 1), $candidates[$index].Name, ($candidates[$index].Length / 1MB), $candidates[$index].LastWriteTime)
   }
-  if ($candidates.Count -eq 0) { Write-Host '  (keine .mdb/.accdb in diesem Ordner)' }
+  if ($candidates.Count -eq 0) { Write-Host '  (no .mdb/.accdb in this folder)' }
   Write-Host ''
   if ($AllInFolder) { $selection.Paths = @($candidates | ForEach-Object { $_.FullName }); return $selection }
-  $prompt = if ($candidates.Count -eq 1) { 'Enter = [1] wählen, oder andere Datei hier hineinziehen' } else { 'Nummer eingeben oder Datei hier hineinziehen (leer = abbrechen)' }
+  $prompt = if ($candidates.Count -eq 1) { 'Enter = choose [1], or drag another file in here' } else { 'Enter a number or drag a file in here (empty = cancel)' }
   while ($true) {
     $answer = ([string](Read-Host $prompt)).Trim().Trim('"')
     if (-not $answer -and $candidates.Count -eq 1) { $selection.Paths = @($candidates[0].FullName); return $selection }
     if (-not $answer) { return $selection }
     if ($answer -match '^\d+$' -and [int]$answer -ge 1 -and [int]$answer -le $candidates.Count) { $selection.Paths = @($candidates[[int]$answer - 1].FullName); return $selection }
     if (Test-Path -LiteralPath $answer -PathType Leaf) { $selection.Paths = @((Resolve-Path -LiteralPath $answer).ProviderPath); return $selection }
-    Write-Host '  Ungültige Eingabe.' -ForegroundColor Yellow
+    Write-Host '  Invalid input.' -ForegroundColor Yellow
   }
 }
 
-# First free "<Folder>\<BaseName><Suffix><Extension>", counting up: _repariert, _repariert_2, _repariert_3 …
+# First free "<Folder>\<BaseName><Suffix><Extension>", counting up: _repaired, _repaired_2, _repaired_3 …
 function Get-FreeTargetPath([string]$Folder, [string]$BaseName, [string]$Suffix, [string]$Extension) {
   $target = Join-Path $Folder "$BaseName$Suffix$Extension"
   $counter = 1
@@ -317,7 +317,7 @@ function Get-FreeTargetPath([string]$Folder, [string]$BaseName, [string]$Suffix,
   return $target
 }
 
-# The output folder (/ziel or next to the original); relative paths count from the database's folder.
+# The output folder (/target or next to the original); relative paths count from the database's folder.
 function Resolve-OutputFolder([string]$SourcePath, [string]$TargetFolder) {
   $sourceFolder = Split-Path -Parent $SourcePath
   if (-not $TargetFolder) { return $sourceFolder }
@@ -369,17 +369,17 @@ function Test-PasswordError([string]$Message) {
   return ($Message -match 'Kennwort|Passwort|password')
 }
 
-# Explains the typical open errors in plain German; empty when there is nothing to add.
+# Explains the typical open errors in plain English; empty when there is nothing to add.
 function Get-OpenErrorHint([string]$Message, [bool]$PasswordGiven) {
   if (Test-PasswordError $Message) {
-    if ($PasswordGiven) { return 'Das angegebene Kennwort stimmt nicht.' }
-    return 'Datenbank hat ein Kennwort, /kennwort:… angeben.'
+    if ($PasswordGiven) { return 'The given password is wrong.' }
+    return 'The database has a password, give it with /password:…'
   }
   if ($Message -match 'Arbeitsgruppeninformationsdatei|workgroup information') {
-    return 'Die Datei nutzt Benutzerebenen-Sicherheit (Arbeitsgruppendatei .mdw), das unterstützt das Skript nicht.'
+    return 'The file uses user-level security (workgroup file .mdw), which the script does not support.'
   }
   if ($Message -match 'Datenbankformat|database format') {
-    return 'Format nicht erkannt: Die Datei ist stark beschädigt oder braucht einen neueren Access-Treiber.'
+    return 'Format not recognised: the file is badly damaged or needs a newer Access driver.'
   }
   return ''
 }
@@ -396,7 +396,7 @@ function Invoke-NetScalar($Connection, [string]$Sql) {
 # engine version (0 = Jet 3 with 2048-byte pages, everything newer uses 4096-byte pages).
 # Pure (bytes and length in, object out), tested by scripts/test-script.ps1.
 function ConvertFrom-DatabaseHeader([byte[]]$Bytes, [long]$Length) {
-  $header = [pscustomobject]@{ Valid = $false; Engine = ''; Version = -1; Format = 'unbekannt'; PageSize = 4096; IsAce = $false; Truncated = $false; Length = $Length }
+  $header = [pscustomobject]@{ Valid = $false; Engine = ''; Version = -1; Format = 'unknown'; PageSize = 4096; IsAce = $false; Truncated = $false; Length = $Length }
   if ($null -eq $Bytes -or $Bytes.Length -lt 0x15) { return $header }
   $signature = [Text.Encoding]::ASCII.GetString($Bytes, 4, 15)
   if ($signature -eq 'Standard Jet DB') { $header.Engine = 'Jet' }
@@ -411,7 +411,7 @@ function ConvertFrom-DatabaseHeader([byte[]]$Bytes, [long]$Length) {
     2 { 'ACE 12 (Access 2007)' }
     3 { 'ACE 14 (Access 2010)' }
     4 { 'ACE 15 (Access 2013)' }
-    5 { 'ACE 16 (Access 2016 oder neuer)' }
+    5 { 'ACE 16 (Access 2016 or newer)' }
     default { '{0}, Version 0x{1:X2}' -f $header.Engine, $header.Version }
   }
   if ($header.Version -eq 0) { $header.PageSize = 2048 }
@@ -422,8 +422,8 @@ function ConvertFrom-DatabaseHeader([byte[]]$Bytes, [long]$Length) {
 # Hint when extension and header format do not fit together (both still work with the right driver).
 function Get-ExtensionHint($Header, [string]$Extension) {
   if (-not $Header.Valid) { return '' }
-  if ($Header.IsAce -and $Extension -eq '.mdb') { return 'Access-2007-Format (ACE) mit Endung .mdb: läuft, braucht aber den ACE-Treiber, Jet 4 von Windows reicht nicht.' }
-  if (-not $Header.IsAce -and $Extension -eq '.accdb') { return 'Altes Jet-Format mit Endung .accdb: ungewöhnlich, wird wie eine .mdb behandelt.' }
+  if ($Header.IsAce -and $Extension -eq '.mdb') { return 'Access 2007 format (ACE) with extension .mdb: works, but needs the ACE driver, the Jet 4 that comes with Windows is not enough.' }
+  if (-not $Header.IsAce -and $Extension -eq '.accdb') { return 'Old Jet format with extension .accdb: unusual, treated like an .mdb.' }
   return ''
 }
 
@@ -440,28 +440,28 @@ function Read-FileStart([string]$Path, [int]$Count) {
 # Read access, header, format, size limit and truncation. Returns the header or $null when hopeless.
 function Test-SourceFile($Run) {
   $info = Get-Item -LiteralPath $Run.SourcePath
-  if ($info.IsReadOnly) { Add-Finding Warning 'Das Original ist schreibgeschützt. Harmlos, es wird ohnehin nur gelesen.' }
+  if ($info.IsReadOnly) { Add-Finding Warning 'The original is read-only. Harmless, it is only read anyway.' }
   try {
     $bytes = Read-FileStart $Run.SourcePath 64
   } catch {
-    Add-Finding Error "Die Datei lässt sich nicht lesen: $($_.Exception.Message)"
+    Add-Finding Error "The file cannot be read: $($_.Exception.Message)"
     return $null
   }
   $header = ConvertFrom-DatabaseHeader $bytes $info.Length
   if (-not $header.Valid) {
-    Add-Finding Error 'Kein Access-Dateikopf ("Standard Jet DB"/"Standard ACE DB"): keine Access-Datenbank, oder der Anfang der Datei ist zerstört. Dann hilft nur eine Sicherung.'
+    Add-Finding Error 'No Access file header ("Standard Jet DB"/"Standard ACE DB"): not an Access database, or the start of the file is destroyed. Then only a backup helps.'
     return $null
   }
-  Write-Detail ('Format: {0}, Seitengröße {1} Byte' -f $header.Format, $header.PageSize)
+  Write-Detail ('Format: {0}, page size {1} bytes' -f $header.Format, $header.PageSize)
   $hint = Get-ExtensionHint $header ([IO.Path]::GetExtension($Run.SourcePath).ToLowerInvariant())
   if ($hint) { Write-Detail $hint }
   if ($header.Length -gt 2GB) {
-    Add-Finding Error ('Datei ist {0} groß, Access kann höchstens 2 GB. Die Engine öffnet sie nicht mehr.' -f (Format-Size $header.Length))
+    Add-Finding Error ('File is {0} in size, Access handles 2 GB at most. The engine no longer opens it.' -f (Format-Size $header.Length))
     return $null
   }
-  if ($header.Length -ge 1.8GB) { Add-Finding Warning ('Datei ist {0} groß, nah an der Grenze von 2 GB. Komprimieren oder Daten auslagern.' -f (Format-Size $header.Length)) }
+  if ($header.Length -ge 1.8GB) { Add-Finding Warning ('File is {0} in size, close to the 2 GB limit. Compact it or move data out.' -f (Format-Size $header.Length)) }
   if ($header.Truncated) {
-    Add-Finding Warning ('Dateilänge ({0:N0} Byte) ist kein Vielfaches der Seitengröße {1}: Die Datei ist vermutlich abgeschnitten (Abbruch beim Kopieren oder Speichern). Es können Daten fehlen.' -f $header.Length, $header.PageSize)
+    Add-Finding Warning ('File length ({0:N0} bytes) is not a multiple of the page size {1}: the file is probably truncated (aborted copy or save). Data may be missing.' -f $header.Length, $header.PageSize)
   }
   return $header
 }
@@ -473,31 +473,31 @@ function Test-LockFile($Run) {
   if ($lockFiles.Count -eq 0) { return $true }
   $lockInfo = Get-Item -LiteralPath $lockFiles[0]
   if (Test-FileInUse $Run.SourcePath) {
-    Add-Finding Warning ('Sperrdatei {0} vorhanden und die Datei ist geöffnet: Jemand arbeitet gerade damit. Die Kopie ist ein Schnappschuss, spätere Einträge fehlen.' -f $lockInfo.Name)
+    Add-Finding Warning ('Lock file {0} exists and the file is open: someone is working with it right now. The copy is a snapshot, later entries are missing.' -f $lockInfo.Name)
   } else {
-    Add-Finding Warning ('Sperrdatei {0} vom {1:dd.MM.yyyy HH:mm} vorhanden, die Datei ist aber nicht geöffnet: vermutlich übrig nach einem Absturz.' -f $lockInfo.Name, $lockInfo.LastWriteTime)
+    Add-Finding Warning ('Lock file {0} from {1:yyyy-MM-dd HH:mm} exists, but the file is not open: probably left over after a crash.' -f $lockInfo.Name, $lockInfo.LastWriteTime)
   }
   if ($Run.Options.CheckOnly -or -not $Run.Interactive) { return $true }
   while ($true) {
-    $answer = ([string](Read-Host '  [W]arten bis die Datei frei ist, [T]rotzdem (Schnappschuss) oder [A]bbrechen (Enter = Abbrechen)')).Trim().ToUpperInvariant()
-    if ($answer -in 'T', 'TROTZDEM') { return $true }
-    if ($answer -in '', 'A', 'ABBRECHEN') { return $false }
-    if ($answer -in 'W', 'WARTEN') { return (Wait-LockFileGone $lockFiles[0]) }
+    $answer = ([string](Read-Host '  [W]ait until the file is free, [C]ontinue anyway (snapshot) or [A]bort (Enter = abort)')).Trim().ToUpperInvariant()
+    if ($answer -in 'C', 'CONTINUE') { return $true }
+    if ($answer -in '', 'A', 'ABORT') { return $false }
+    if ($answer -in 'W', 'WAIT') { return (Wait-LockFileGone $lockFiles[0]) }
   }
 }
 
 # Waits until the lock file is gone (checked every 3 s); Enter or 2 minutes end the wait. $true = file is free.
 function Wait-LockFileGone([string]$LockFile) {
-  Write-Host '  Warte auf das Ende der Sperre (Prüfung alle 3 s, Enter oder 2 min = abbrechen) …' -ForegroundColor DarkGray
+  Write-Host '  Waiting for the lock to end (checked every 3 s, Enter or 2 min = cancel) …' -ForegroundColor DarkGray
   $deadline = (Get-Date).AddMinutes(2)
   while ((Get-Date) -lt $deadline) {
-    if (-not (Test-Path -LiteralPath $LockFile)) { Write-Detail 'Die Sperrdatei ist weg.'; return $true }
+    if (-not (Test-Path -LiteralPath $LockFile)) { Write-Detail 'The lock file is gone.'; return $true }
     for ($tick = 0; $tick -lt 15; $tick++) {
-      try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { Write-Detail 'Warten abgebrochen'; return $false } } catch { }
+      try { if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Enter') { Write-Detail 'Waiting cancelled'; return $false } } catch { }
       Start-Sleep -Milliseconds 200
     }
   }
-  Write-Detail 'Die Sperrdatei ist nach 2 Minuten noch da.'
+  Write-Detail 'The lock file is still there after 2 minutes.'
   return $false
 }
 
@@ -516,7 +516,7 @@ function Test-FileInUse([string]$Path) {
 
 function Test-FolderWritable([string]$Folder) {
   try {
-    $probe = Join-Path $Folder ('.schreibtest_' + [Guid]::NewGuid().ToString('N'))
+    $probe = Join-Path $Folder ('.writetest_' + [Guid]::NewGuid().ToString('N'))
     [IO.File]::WriteAllText($probe, '')
     [IO.File]::Delete($probe)
     return $true
@@ -542,17 +542,17 @@ function Test-FreeSpace($Run, [long]$FileSize) {
     $output = Get-FreeSpace $Run.OutputFolder
     if ($output) {
       $need = [long](1.5 * $FileSize)
-      if ($needs.ContainsKey($output.Root)) { $needs[$output.Root].Need += $need; $needs[$output.Root].Label += ' und Zielordner' }
-      else { $needs[$output.Root] = [pscustomobject]@{ Free = $output.Free; Need = $need; Label = "Zielordner ($($output.Root))" } }
-    } else { Write-Detail 'Freier Platz im Zielordner nicht ermittelbar (Netzwerkpfad), wird nicht geprüft.' }
+      if ($needs.ContainsKey($output.Root)) { $needs[$output.Root].Need += $need; $needs[$output.Root].Label += ' and target folder' }
+      else { $needs[$output.Root] = [pscustomobject]@{ Free = $output.Free; Need = $need; Label = "Target folder ($($output.Root))" } }
+    } else { Write-Detail 'Free space in the target folder cannot be determined (network path), not checked.' }
   }
   $ok = $true
   foreach ($entry in $needs.Values) {
     if ($entry.Free -lt $entry.Need) {
-      Add-Finding Error ('Zu wenig Platz auf {0}: frei {1}, nötig etwa {2}.' -f $entry.Label, (Format-Size $entry.Free), (Format-Size $entry.Need))
+      Add-Finding Error ('Not enough space on {0}: free {1}, about {2} needed.' -f $entry.Label, (Format-Size $entry.Free), (Format-Size $entry.Need))
       $ok = $false
     } else {
-      Write-Detail ('Freier Platz auf {0}: {1} (nötig etwa {2})' -f $entry.Label, (Format-Size $entry.Free), (Format-Size $entry.Need))
+      Write-Detail ('Free space on {0}: {1} (about {2} needed)' -f $entry.Label, (Format-Size $entry.Free), (Format-Size $entry.Need))
     }
   }
   return $ok
@@ -561,16 +561,16 @@ function Test-FreeSpace($Run, [long]$FileSize) {
 # All checks before the copy. Throws when the run cannot or should not go on.
 function Invoke-PreChecks($Run) {
   $header = Test-SourceFile $Run
-  if (-not $header) { Stop-Run 'Die Datei kann nicht verarbeitet werden, siehe oben.' }
+  if (-not $header) { Stop-Run 'The file cannot be processed, see above.' }
   $Run.Header = $header
   if ($Run.Provider -like 'Microsoft.Jet.*' -and ($header.IsAce -or [IO.Path]::GetExtension($Run.SourcePath) -eq '.accdb')) {
-    throw 'Dieses Format braucht Access oder die "Microsoft Access Database Engine", der Windows-eigene Treiber kann nur das alte .mdb-Format.'
+    throw 'This format needs Access or the "Microsoft Access Database Engine"; the driver that comes with Windows only handles the old .mdb format.'
   }
-  if (-not (Test-LockFile $Run)) { throw 'Abgebrochen, die Datenbank ist evtl. noch geöffnet.' }
+  if (-not (Test-LockFile $Run)) { throw 'Cancelled, the database may still be open.' }
   if (-not (Test-FolderWritable $Run.OutputFolder)) {
-    throw "Im Zielordner darf nicht geschrieben werden: $($Run.OutputFolder). Mit /ziel:<Ordner> einen beschreibbaren Ordner angeben."
+    throw "Cannot write to the target folder: $($Run.OutputFolder). Give a writable folder with /target:<folder>."
   }
-  if (-not (Test-FreeSpace $Run $header.Length)) { Stop-Run 'Zu wenig Speicherplatz, siehe oben.' }
+  if (-not (Test-FreeSpace $Run $header.Length)) { Stop-Run 'Not enough disk space, see above.' }
 }
 
 # --- reading the database -----------------------------------------------------------------------
@@ -948,11 +948,11 @@ function Get-TableFingerprint($Connection, [string]$TableName, [string[]]$Exclud
   return [pscustomobject]@{ Columns = ($columns -join ','); Count = $count; Digest = $digest }
 }
 
-# Empty when both fingerprints match, otherwise the German reason. Pure, tested by scripts/test-script.ps1.
+# Empty when both fingerprints match, otherwise the reason. Pure, tested by scripts/test-script.ps1.
 function Compare-TableFingerprint($Source, $Target, [string]$TableName) {
-  if ($Source.Columns -cne $Target.Columns) { return "Spalten von $TableName weichen ab." }
-  if ($Source.Count -ne $Target.Count) { return "Zeilenzahl von $TableName weicht ab ($($Source.Count) / $($Target.Count))." }
-  if ($Source.Digest -cne $Target.Digest) { return "Inhalt von $TableName weicht ab." }
+  if ($Source.Columns -cne $Target.Columns) { return "Columns of $TableName differ." }
+  if ($Source.Count -ne $Target.Count) { return "Row count of $TableName differs ($($Source.Count) / $($Target.Count))." }
+  if ($Source.Digest -cne $Target.Digest) { return "Content of $TableName differs." }
   return ''
 }
 
@@ -990,7 +990,7 @@ function Copy-DaoProperties($TargetDatabase, $SourceObject, $TargetObject, [stri
       }
       $Counts.Properties++
     } catch {
-      Write-Detail "Eigenschaft $Label.$name nicht übernommen: $($_.Exception.Message)" Yellow
+      Write-Detail "Property $Label.$name not carried over: $($_.Exception.Message)" Yellow
       $Counts.Failed++
     }
   }
@@ -1000,7 +1000,7 @@ function Copy-DaoProperties($TargetDatabase, $SourceObject, $TargetObject, [stri
 function Get-LostObjects($Database) {
   $lost = foreach ($container in 'Forms', 'Reports', 'Scripts', 'Modules') {
     try { $count = $Database.Containers.Item($container).Documents.Count } catch { $count = 0 }
-    if ($count -gt 0) { "$count $(@{ Forms = 'Formulare'; Reports = 'Berichte'; Scripts = 'Makros'; Modules = 'VBA-Module' }[$container])" }
+    if ($count -gt 0) { "$count $(@{ Forms = 'forms'; Reports = 'reports'; Scripts = 'macros'; Modules = 'VBA modules' }[$container])" }
   }
   return (@($lost) -join ', ')
 }
@@ -1020,10 +1020,10 @@ function Copy-DaoMetadata($Engine, [string]$SourcePath, [string]$TargetPath, [st
           $link.Connect = $sourceTable.Connect
           $link.SourceTableName = $sourceTable.SourceTableName
           $target.TableDefs.Append($link)
-          Write-Detail "Verknüpfte Tabelle übernommen: $($sourceTable.Name) → $($sourceTable.SourceTableName)"
+          Write-Detail "Linked table carried over: $($sourceTable.Name) → $($sourceTable.SourceTableName)"
           $counts.Links++
         } catch {
-          Write-Detail "Verknüpfte Tabelle $($sourceTable.Name) nicht übernommen: $($_.Exception.Message)" Yellow
+          Write-Detail "Linked table $($sourceTable.Name) not carried over: $($_.Exception.Message)" Yellow
           $counts.Failed++
         }
         continue
@@ -1048,10 +1048,10 @@ function Copy-DaoMetadata($Engine, [string]$SourcePath, [string]$TargetPath, [st
           $copy.Fields.Append($newField)
         }
         $target.Relations.Append($copy)
-        Write-Detail "Beziehung übernommen: $($relation.Name) ($($relation.Table) → $($relation.ForeignTable))"
+        Write-Detail "Relationship carried over: $($relation.Name) ($($relation.Table) → $($relation.ForeignTable))"
         $counts.Relations++
       } catch {
-        Write-Detail "Beziehung $($relation.Name) nicht übernommen: $($_.Exception.Message)" Yellow
+        Write-Detail "Relationship $($relation.Name) not carried over: $($_.Exception.Message)" Yellow
         $counts.Failed++
       }
     }
@@ -1059,10 +1059,10 @@ function Copy-DaoMetadata($Engine, [string]$SourcePath, [string]$TargetPath, [st
       if ($query.Name -like '~*') { continue }
       try {
         $target.CreateQueryDef($query.Name, $query.SQL) | Out-Null
-        Write-Detail "Abfrage übernommen: $($query.Name)"
+        Write-Detail "Query carried over: $($query.Name)"
         $counts.Queries++
       } catch {
-        Write-Detail "Abfrage $($query.Name) nicht übernommen: $($_.Exception.Message)" Yellow
+        Write-Detail "Query $($query.Name) not carried over: $($_.Exception.Message)" Yellow
         $counts.Failed++
       }
     }
@@ -1101,17 +1101,17 @@ function Get-CompactErrors($Engine, [string]$Path, [string]$Password) {
 # --- repair steps -------------------------------------------------------------------------------
 
 function Copy-ToWorkFolder($Run) {
-  Invoke-Step 'Arbeitskopie anlegen (Original bleibt unverändert)' {
-    Write-Detail "Arbeitsordner: $($Run.WorkFolder)"
+  Invoke-Step 'Make a work copy (the original stays unchanged)' {
+    Write-Detail "Work folder: $($Run.WorkFolder)"
     Copy-Item -LiteralPath $Run.SourcePath -Destination $Run.WorkSource
     # A read-only original passes its attribute on, which would block compacting and cleaning up
     [IO.File]::SetAttributes($Run.WorkSource, [IO.FileAttributes]::Normal)
     $originalHash = (Get-FileHash -LiteralPath $Run.SourcePath).Hash
     $copyHash = (Get-FileHash -LiteralPath $Run.WorkSource).Hash
-    Write-Detail "SHA-256 Original: $originalHash"
-    Write-Detail "SHA-256 Kopie:    $copyHash"
-    if ($copyHash -ne $originalHash) { throw 'Kopie weicht vom Original ab (wird die Datei gerade beschrieben?).' }
-    'Prüfsumme gleich'
+    Write-Detail "SHA-256 original: $originalHash"
+    Write-Detail "SHA-256 copy:     $copyHash"
+    if ($copyHash -ne $originalHash) { throw 'Copy differs from the original (is the file being written to right now?).' }
+    'Checksum identical'
   }
 }
 
@@ -1130,10 +1130,10 @@ function Open-SourceConnections($Run) {
       Close-Quietly $Run.SourceNet; $Run.SourceNet = $null
       if ((Test-PasswordError $message) -and $Run.Interactive -and $attempts -lt 3) {
         $attempts++
-        if ($Run.Password) { Write-Detail 'Das Kennwort stimmt nicht.' Yellow } else { Write-Detail 'Die Datenbank hat ein Kennwort.' Yellow }
+        if ($Run.Password) { Write-Detail 'The password is wrong.' Yellow } else { Write-Detail 'The database has a password.' Yellow }
         $Run.Password = Read-Password
-        if (-not $Run.Password) { throw 'Kein Kennwort eingegeben.' }
-        Write-Detail 'Kennwort eingegeben (wird nicht protokolliert)'
+        if (-not $Run.Password) { throw 'No password entered.' }
+        Write-Detail 'Password entered (not logged)'
         continue
       }
       $hint = Get-OpenErrorHint $message ([bool]$Run.Password)
@@ -1147,38 +1147,38 @@ function Open-SourceConnections($Run) {
 # the usual signs of damage: unreadable rows, row count vs. readable rows, duplicate AutoNumbers,
 # missing STOERUNG index, MSysCompactError.
 function Read-DatabaseContents($Run) {
-  Invoke-Step 'Datei öffnen und Inhalt lesen' {
+  Invoke-Step 'Open the file and read its contents' {
     Open-SourceConnections $Run
-    Write-Detail 'Datei lässt sich mit dem Treiber öffnen'
+    Write-Detail 'File opens with the driver'
     $Run.TableNames = @(Get-TableNames $Run.SourceAdo)
-    if ($Run.TableNames.Count -eq 0) { throw 'Keine lesbaren Tabellen gefunden.' }
+    if ($Run.TableNames.Count -eq 0) { throw 'No readable tables found.' }
     foreach ($tableName in $Run.TableNames) { Read-Table $Run $tableName }
     try {
       $Run.LinkedTables = @(Get-LinkedTables $Run.SourceAdo)
-      foreach ($link in $Run.LinkedTables) { Write-Detail "Verknüpfte Tabelle $($link.Name) ($($link.Type)): enthält keine eigenen Daten und wird nicht geprüft" Yellow }
-    } catch { Write-Detail "Verknüpfte Tabellen nicht lesbar: $($_.Exception.Message)" Yellow }
+      foreach ($link in $Run.LinkedTables) { Write-Detail "Linked table $($link.Name) ($($link.Type)): holds no data of its own and is not checked" Yellow }
+    } catch { Write-Detail "Linked tables not readable: $($_.Exception.Message)" Yellow }
     try {
       $Run.Indexes = @(Get-Indexes $Run.SourceAdo)
       foreach ($group in ($Run.Indexes | Group-Object Table, Name)) {
         $first = $group.Group[0]
-        $kind = if ($first.Primary) { 'Primärschlüssel' } elseif ($first.Unique) { 'eindeutig' } else { 'mit Duplikaten' }
+        $kind = if ($first.Primary) { 'primary key' } elseif ($first.Unique) { 'unique' } else { 'allows duplicates' }
         Write-Detail ("Index {0}.{1} [{2}] ({3})" -f $first.Table, $first.Name, (($group.Group | Sort-Object Position | ForEach-Object Column) -join ', '), $kind)
       }
-      if ($Run.Indexes.Count -eq 0) { Write-Detail 'Keine Indizes gefunden' }
-    } catch { Add-Finding Warning "Indizes nicht lesbar: $($_.Exception.Message)" }
+      if ($Run.Indexes.Count -eq 0) { Write-Detail 'No indexes found' }
+    } catch { Add-Finding Warning "Indexes not readable: $($_.Exception.Message)" }
     try {
       $queryCount = Get-QueryCount $Run.SourceAdo
-      Write-Detail "$queryCount Abfragen gefunden"
-    } catch { Add-Finding Warning "Abfragen nicht lesbar: $($_.Exception.Message)" }
+      Write-Detail "$queryCount queries found"
+    } catch { Add-Finding Warning "Queries not readable: $($_.Exception.Message)" }
     try {
       if (Test-TableExists $Run.SourceAdo 'MSysCompactError') {
         $Run.SourceHadCompactErrors = $true
-        Add-Finding Warning 'Tabelle MSysCompactError vorhanden: Ein früheres Komprimieren hat beschädigte Datensätze verworfen und dort vermerkt.'
+        Add-Finding Warning 'Table MSysCompactError exists: an earlier compact discarded damaged records and noted them there.'
       }
     } catch { }
     Test-StoerungIndex $Run
-    $linkedNote = if ($Run.LinkedTables.Count -gt 0) { ", $($Run.LinkedTables.Count) verknüpft" } else { '' }
-    "$($Run.TableNames.Count) Tabellen$linkedNote`: $($Run.TableNames -join ', ')"
+    $linkedNote = if ($Run.LinkedTables.Count -gt 0) { ", $($Run.LinkedTables.Count) linked" } else { '' }
+    "$($Run.TableNames.Count) tables$linkedNote`: $($Run.TableNames -join ', ')"
   }
 }
 
@@ -1186,31 +1186,31 @@ function Read-Table($Run, [string]$TableName) {
   try {
     $rowCount = [long](Invoke-NetScalar $Run.SourceNet "SELECT COUNT(*) FROM [$TableName]")
   } catch {
-    Add-Finding Error "Tabelle $TableName`: Zeilenzahl nicht ermittelbar: $($_.Exception.Message)"
+    Add-Finding Error "Table $TableName`: row count cannot be determined: $($_.Exception.Message)"
     $rowCount = -1
   }
   try {
     $print = Get-TableFingerprint $Run.SourceNet $TableName
     $Run.SourcePrints[$TableName] = $print
     if ($rowCount -ge 0 -and $print.Count -ne $rowCount) {
-      Add-Finding Warning "Tabelle $TableName`: Zeilenzahl laut Tabelle $rowCount, tatsächlich lesbar $($print.Count). Ein Index oder die Zählung ist beschädigt."
+      Add-Finding Warning "Table $TableName`: row count according to the table $rowCount, actually readable $($print.Count). An index or the count is damaged."
     } else {
-      Write-Detail "Tabelle $TableName`: $($print.Count) Zeilen, alle lesbar"
+      Write-Detail "Table $TableName`: $($print.Count) rows, all readable"
     }
   } catch {
     $readable = Measure-ReadableRows $Run.SourceNet $TableName
     $reason = if ($readable.Error) { $readable.Error } else { $_.Exception.Message }
-    $of = if ($rowCount -ge 0) { " von $rowCount" } else { '' }
-    Add-Finding Error "Tabelle $TableName`: nur $($readable.Count)$of Zeilen lesbar, dann: $reason"
+    $of = if ($rowCount -ge 0) { " of $rowCount" } else { '' }
+    Add-Finding Error "Table $TableName`: only $($readable.Count)$of rows readable, then: $reason"
   }
   try {
     foreach ($column in @(Get-AutoNumberColumns $Run.SourceAdo $TableName)) {
       $duplicates = @(Get-DuplicateValues $Run.SourceNet $TableName $column 5)
       if ($duplicates.Count -eq 0) { continue }
-      $more = if ($duplicates.Count -gt 5) { ' und weitere' } else { '' }
-      Add-Finding Warning ("Tabelle {0}: AutoWert-Spalte {1} hat doppelte Werte: {2}{3}. Das zerstört typischerweise den Primärschlüssel." -f $TableName, $column, (($duplicates | Select-Object -First 5) -join ', '), $more)
+      $more = if ($duplicates.Count -gt 5) { ' and more' } else { '' }
+      Add-Finding Warning ("Table {0}: AutoNumber column {1} has duplicate values: {2}{3}. This typically breaks the primary key." -f $TableName, $column, (($duplicates | Select-Object -First 5) -join ', '), $more)
     }
-  } catch { Write-Detail "Tabelle $TableName`: AutoWert-Duplikate nicht prüfbar: $($_.Exception.Message)" Yellow }
+  } catch { Write-Detail "Table $TableName`: AutoNumber duplicates cannot be checked: $($_.Exception.Message)" Yellow }
 }
 
 # Known case STOER2000.mdb: the incident program expects index "Id" on STOERUNG.ID.
@@ -1218,35 +1218,35 @@ function Test-StoerungIndex($Run) {
   if ($Run.TableNames -notcontains 'STOERUNG') { return }
   try { $columns = @(Get-ColumnNames $Run.SourceNet 'STOERUNG') } catch { return }
   if ($columns -notcontains 'ID') {
-    Add-Finding Warning 'STOERUNG hat keine Spalte ID, der Index Id lässt sich nicht anlegen.'
+    Add-Finding Warning 'STOERUNG has no column ID, the index Id cannot be created.'
     return
   }
   if (@($Run.Indexes | Where-Object { $_.Table -eq 'STOERUNG' -and $_.Name -eq 'Id' }).Count -gt 0) {
-    Write-Detail 'STOERUNG: Index Id vorhanden'
+    Write-Detail 'STOERUNG: index Id present'
     return
   }
-  $action = if ($Run.Options.SkipIndexFix) { 'wird wegen /ohneindex nicht angelegt' } elseif ($Run.Options.CheckOnly) { 'die Reparatur legt ihn an' } else { 'wird angelegt' }
-  Add-Finding Warning "STOERUNG: Index Id fehlt, Access meldet dann „Id ist in dieser Tabelle kein Index“ ($action)."
+  $action = if ($Run.Options.SkipIndexFix) { 'not created because of /noindex' } elseif ($Run.Options.CheckOnly) { 'the repair creates it' } else { 'will be created' }
+  Add-Finding Warning "STOERUNG: index Id is missing, Access then reports \"'Id' is not an index in this table\" ($action)."
 }
 
 # Main path: the Access engine's own compact keeps everything (forms, reports, VBA, queries, relationships,
 # field properties). Returns $true on success; on failure the reason is logged and the target removed.
-function Invoke-CompactRepair($Run, [string]$Label = 'Mit der Access-Engine reparieren (wie „Komprimieren und reparieren“)') {
+function Invoke-CompactRepair($Run, [string]$Label = 'Repair with the Access engine (like "Compact and Repair Database")') {
   try {
     Invoke-Step $Label {
       # Compact a second copy, so the read connections on the first one cannot block it
-      $compactSource = Join-Path $Run.WorkFolder ('kompakt_quelle' + $Run.Extension)
+      $compactSource = Join-Path $Run.WorkFolder ('compact_source' + $Run.Extension)
       Copy-Item -LiteralPath $Run.WorkSource -Destination $compactSource
       $errorsBefore = Get-CompactErrors $Run.Dao $compactSource $Run.Password
       Invoke-DaoCompact $Run.Dao $compactSource $Run.WorkTarget $Run.Password
       [IO.File]::Delete($compactSource)
       Assert-NoDroppedRecords $Run $errorsBefore
-      Write-Detail 'Alles bleibt erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros, VBA'
+      Write-Detail 'Everything is kept: tables, indexes, field properties, queries, relationships, forms, reports, macros, VBA'
       Format-Size (Get-Item -LiteralPath $Run.WorkTarget).Length
     }
     return $true
   } catch {
-    Add-Finding Warning "Die Access-Engine kann die Datei nicht komprimieren: $($_.Exception.Message)"
+    Add-Finding Warning "The Access engine cannot compact the file: $($_.Exception.Message)"
     if (Test-Path -LiteralPath $Run.WorkTarget) { [IO.File]::Delete($Run.WorkTarget) }
     return $false
   }
@@ -1261,10 +1261,10 @@ function Assert-NoDroppedRecords($Run, $ErrorsBefore) {
     $new = $errorsAfter[$key] - [int]$ErrorsBefore[$key]
     if ($new -le 0) { continue }
     $table, $description = $key -split "`t", 2
-    Write-Detail "Tabelle ${table}: $new Datensätze verworfen ($description)" Yellow
+    Write-Detail "Table ${table}: $new records discarded ($description)" Yellow
     $dropped += $new
   }
-  if ($dropped -gt 0) { throw "Beim Komprimieren hat die Access-Engine $dropped beschädigte Datensätze verworfen (MSysCompactError)." }
+  if ($dropped -gt 0) { throw "While compacting, the Access engine discarded $dropped damaged records (MSysCompactError)." }
 }
 
 # After compacting, the result may or may not carry the source password; find out which one opens it.
@@ -1287,53 +1287,53 @@ function Get-RebuildLosses($Run) {
       $database = $Run.Dao.OpenDatabase($Run.WorkSource, $false, $true, (Get-DaoConnect $Run.Password))
       try { $lost = Get-LostObjects $database } finally { $database.Close() }
       if ($lost) { $losses += $lost }
-    } catch { $losses += 'Formulare, Berichte, Makros, VBA (nicht prüfbar)' }
-  } elseif ($Run.LinkedTables.Count -gt 0) { $losses += "$($Run.LinkedTables.Count) verknüpfte Tabellen" }
+    } catch { $losses += 'forms, reports, macros, VBA (cannot be checked)' }
+  } elseif ($Run.LinkedTables.Count -gt 0) { $losses += "$($Run.LinkedTables.Count) linked tables" }
   $Run.SkippedColumns = @()
   foreach ($tableName in $Run.TableNames) {
     try { $Run.SkippedColumns += (Get-ColumnPlan $Run.SourceAdo $tableName).Skipped } catch { }
   }
-  if ($Run.SkippedColumns.Count -gt 0) { $losses += 'Spalten ohne passenden Typ: ' + (($Run.SkippedColumns | ForEach-Object { "$($_.Table).$($_.Column)" }) -join ', ') }
+  if ($Run.SkippedColumns.Count -gt 0) { $losses += 'Columns without a matching type: ' + (($Run.SkippedColumns | ForEach-Object { "$($_.Table).$($_.Column)" }) -join ', ') }
   return $losses
 }
 
-# Names what the rebuild would lose and asks before going on. /notfall is the explicit consent; without
-# a terminal (/ohnepause) the answer is no, so nothing is lost unnoticed.
+# Names what the rebuild would lose and asks before going on. /fallback is the explicit consent; without
+# a terminal (/nopause) the answer is no, so nothing is lost unnoticed.
 function Confirm-RebuildLosses($Run) {
   $losses = @(Get-RebuildLosses $Run)
   if ($losses.Count -eq 0) { return }
-  Write-Step '!' 'Auf dem Notfallweg gehen verloren:' Yellow
+  Write-Step '!' 'The fallback route loses:' Yellow
   foreach ($loss in $losses) { Write-Detail $loss Yellow }
-  if ($Run.Options.ForceRebuild) { Write-Detail 'Mit /notfall ausdrücklich gewünscht, es geht weiter.'; return }
+  if ($Run.Options.ForceRebuild) { Write-Detail 'Explicitly requested with /fallback, going on.'; return }
   $accepted = $false
   if ($Run.Interactive) {
-    $answer = ([string](Read-Host '  Trotzdem mit Verlust reparieren? (J = ja, Enter = nein)')).Trim().ToUpperInvariant()
-    $accepted = ($answer -in 'J', 'JA')
-  } else { Write-Detail 'Ohne Rückfrage (/ohnepause) wird nicht mit Verlust repariert. /notfall erlaubt es ausdrücklich.' Yellow }
+    $answer = ([string](Read-Host '  Repair with losses anyway? (Y = yes, Enter = no)')).Trim().ToUpperInvariant()
+    $accepted = ($answer -in 'Y', 'YES')
+  } else { Write-Detail 'Without questions (/nopause) nothing is repaired with losses. /fallback allows it explicitly.' Yellow }
   if ($accepted) { return }
   $Run.Cancelled = $true
-  Add-Finding Warning 'Der Notfallweg wurde abgelehnt, es wurde keine _repariert-Datei angelegt.'
-  Stop-Run 'Abgebrochen: Der Notfallweg wurde abgelehnt.'
+  Add-Finding Warning 'The fallback route was declined, no _repaired file was created.'
+  Stop-Run 'Cancelled: the fallback route was declined.'
 }
 
 # Fallback: new file, same tables and columns, all rows, indexes, then DAO metadata.
 function Invoke-RebuildRepair($Run) {
   $targetNet = $null
   try {
-    Invoke-Step 'Neue leere Datenbank anlegen' {
+    Invoke-Step 'Create a new empty database' {
       $engineType = if ($Run.Header.IsAce -or $Run.Extension -eq '.accdb') { 6 } else { 5 }
       $catalog = New-Object -ComObject ADOX.Catalog
       $catalog.Create("Provider=$($Run.Provider);Data Source=$($Run.WorkTarget);Jet OLEDB:Engine Type=$engineType") | Out-Null
       $catalog.ActiveConnection.Close()
-      if ($engineType -eq 6) { 'Format .accdb' } elseif ($Run.Header.Version -eq 0) { 'Format .mdb (Jet 4, das Original ist Jet 3)' } else { 'Format .mdb (Jet 4)' }
+      if ($engineType -eq 6) { 'Format .accdb' } elseif ($Run.Header.Version -eq 0) { 'Format .mdb (Jet 4, the original is Jet 3)' } else { 'Format .mdb (Jet 4)' }
     }
     $targetNet = Open-NetConnection $Run.Provider $Run.WorkTarget
     foreach ($tableName in $Run.TableNames) {
-      Invoke-Step "Tabelle $tableName kopieren" { "$(Copy-Table $Run.SourceAdo $Run.SourceNet $targetNet $tableName) Zeilen" }
+      Invoke-Step "Copy table $tableName" { "$(Copy-Table $Run.SourceAdo $Run.SourceNet $targetNet $tableName) rows" }
     }
   } finally { Close-Quietly $targetNet }
 
-  Invoke-Step 'Indizes übernehmen' {
+  Invoke-Step 'Carry over indexes' {
     $connection = Open-Connection $Run.Provider $Run.WorkTarget
     try {
       $created = 0
@@ -1341,33 +1341,33 @@ function Invoke-RebuildRepair($Run) {
         $first = $group.Group[0]
         $skippedIndexColumns = @($group.Group | Where-Object { $column = $_.Column; $Run.SkippedColumns | Where-Object { $_.Table -eq $first.Table -and $_.Column -eq $column } })
         if ($skippedIndexColumns.Count -gt 0) {
-          Write-Detail "Index $($first.Table).$($first.Name) nicht übernommen: enthält eine ausgelassene Spalte" Yellow
+          Write-Detail "Index $($first.Table).$($first.Name) not carried over: contains a skipped column" Yellow
           continue
         }
         $columnList = ($group.Group | Sort-Object Position | ForEach-Object { "[$($_.Column)]" }) -join ', '
         $unique = if ($first.Unique -and -not $first.Primary) { 'UNIQUE ' } else { '' }
         $primary = if ($first.Primary) { ' WITH PRIMARY' } else { '' }
         $connection.Execute("CREATE ${unique}INDEX [$($first.Name)] ON [$($first.Table)] ($columnList)$primary") | Out-Null
-        Write-Detail "übernommen: $($first.Table).$($first.Name) $columnList"
+        Write-Detail "carried over: $($first.Table).$($first.Name) $columnList"
         $created++
       }
     } finally { Close-Quietly $connection }
-    "$created übernommen"
+    "$created carried over"
   }
 
   if ($Run.Dao) {
-    Invoke-Step 'Feldeigenschaften, Beziehungen und Abfragen übernehmen' {
+    Invoke-Step 'Carry over field properties, relationships and queries' {
       $counts = Copy-DaoMetadata $Run.Dao $Run.WorkSource $Run.WorkTarget $Run.Password
-      Write-Detail "$($counts.Properties) Eigenschaften, $($counts.Relations) Beziehungen, $($counts.Queries) Abfragen, $($counts.Links) verknüpfte Tabellen übernommen"
-      if ($counts.Failed -gt 0) { Add-Finding Warning "$($counts.Failed) Eigenschaften, Beziehungen oder Abfragen nicht übernommen (Einzelheiten im Protokoll)" }
-      if ($counts.Lost) { Add-Finding Warning "Nicht übertragbar, fehlen in der reparierten Datei: $($counts.Lost)" }
-      else { Write-Detail 'Keine Formulare, Berichte, Makros oder VBA-Module, es fehlt nichts.' }
-      'fertig'
+      Write-Detail "$($counts.Properties) properties, $($counts.Relations) relationships, $($counts.Queries) queries, $($counts.Links) linked tables carried over"
+      if ($counts.Failed -gt 0) { Add-Finding Warning "$($counts.Failed) properties, relationships or queries not carried over (details in the log)" }
+      if ($counts.Lost) { Add-Finding Warning "Cannot be carried over, missing in the repaired file: $($counts.Lost)" }
+      else { Write-Detail 'No forms, reports, macros or VBA modules, nothing is missing.' }
+      'done'
     }
   } else {
-    $missing = 'Feldeigenschaften, Beziehungen, Abfragen, Formulare, Berichte, Makros und VBA'
-    if ($Run.LinkedTables.Count -gt 0) { $missing += " sowie $($Run.LinkedTables.Count) verknüpfte Tabellen" }
-    Add-Finding Warning "Ohne Access-Engine fehlen $missing."
+    $missing = 'field properties, relationships, queries, forms, reports, macros and VBA'
+    if ($Run.LinkedTables.Count -gt 0) { $missing += " as well as $($Run.LinkedTables.Count) linked tables" }
+    Add-Finding Warning "Without the Access engine these are missing: $missing."
   }
 }
 
@@ -1375,17 +1375,17 @@ function Invoke-RebuildRepair($Run) {
 function Copy-Table($SourceSchemaConnection, $SourceConnection, $TargetConnection, [string]$TableName) {
   $plan = Get-ColumnPlan $SourceSchemaConnection $TableName
   foreach ($skipped in $plan.Skipped) {
-    Write-Detail "Spalte $TableName.$($skipped.Column) (ADO-Typ $($skipped.Type)) hat keinen passenden Typ und wird ausgelassen" Yellow
+    Write-Detail "Column $TableName.$($skipped.Column) (ADO type $($skipped.Type)) has no matching type and is skipped" Yellow
   }
-  if ($plan.Names.Count -eq 0) { throw "Tabelle $TableName hat keine übertragbare Spalte." }
+  if ($plan.Names.Count -eq 0) { throw "Table $TableName has no column that can be carried over." }
   $definitions = @($plan.Definitions)
   $create = $TargetConnection.CreateCommand()
   $create.CommandText = "CREATE TABLE [$TableName] ($($definitions -join ', '))"
   $create.ExecuteNonQuery() | Out-Null
   $typeSummary = ($definitions | ForEach-Object { ($_ -replace '^\[[^\]]*\] ', '') -replace '\(.*$', '' } | Group-Object | Sort-Object Count -Descending | ForEach-Object { "$($_.Count)× $($_.Name)" }) -join ', '
-  Write-Detail "Tabelle angelegt: $($plan.Names.Count) Spalten ($typeSummary)"
+  Write-Detail "Table created: $($plan.Names.Count) columns ($typeSummary)"
   $counterColumns = @($definitions | Where-Object { $_ -like '* COUNTER' })
-  if ($counterColumns.Count -gt 0) { Write-Detail "AutoWert-Spalten (Werte werden 1:1 übernommen): $($counterColumns -replace ' COUNTER', '' -join ', ')" }
+  if ($counterColumns.Count -gt 0) { Write-Detail "AutoNumber columns (values are carried over 1:1): $($counterColumns -replace ' COUNTER', '' -join ', ')" }
 
   $columnNames = [string[]]@($plan.Names)
   $types = [int[]]@($plan.Types)
@@ -1399,7 +1399,7 @@ function Copy-Table($SourceSchemaConnection, $SourceConnection, $TargetConnectio
   $copied = 0
   $nextReport = 5000
   $watch = [Diagnostics.Stopwatch]::StartNew()
-  Write-Detail "Kopiere $total Zeilen, Zwischenspeichern alle 1000 Zeilen"
+  Write-Detail "Copying $total rows, committing every 1000 rows"
   try {
     while ($true) {
       $batch = $copier.CopyBatch(1000)
@@ -1407,34 +1407,34 @@ function Copy-Table($SourceSchemaConnection, $SourceConnection, $TargetConnectio
       if ($batch -lt 1000) { break }
       $rate = $copied / [Math]::Max(0.001, $watch.Elapsed.TotalSeconds)
       $remaining = [TimeSpan]::FromSeconds([Math]::Max(0, $total - $copied) / [Math]::Max(1, $rate))
-      $status = '{0} von {1} Zeilen · {2:N0} Zeilen/s · noch ca. {3}' -f $copied, $total, $rate, (Format-Duration $remaining)
-      Write-Progress -Activity "Tabelle $TableName kopieren" -Status $status -PercentComplete ([Math]::Min(100, 100 * $copied / [Math]::Max(1, $total)))
+      $status = '{0} of {1} rows · {2:N0} rows/s · about {3} left' -f $copied, $total, $rate, (Format-Duration $remaining)
+      Write-Progress -Activity "Copy table $TableName" -Status $status -PercentComplete ([Math]::Min(100, 100 * $copied / [Math]::Max(1, $total)))
       if ($copied -ge $nextReport) { Write-Detail $status; $nextReport += 5000 }
     }
-    Write-Detail ('{0} Zeilen geschrieben · {1:N0} Zeilen/s' -f $copied, ($copied / [Math]::Max(0.001, $watch.Elapsed.TotalSeconds)))
+    Write-Detail ('{0} rows written · {1:N0} rows/s' -f $copied, ($copied / [Math]::Max(0.001, $watch.Elapsed.TotalSeconds)))
   } finally {
     $copier.Dispose()
-    Write-Progress -Activity "Tabelle $TableName kopieren" -Completed
+    Write-Progress -Activity "Copy table $TableName" -Completed
   }
   return $copied
 }
 
-# Known case STOER2000.mdb: the incident program expects index "Id" on STOERUNG.ID; Access then reports "Id ist kein Index".
+# Known case STOER2000.mdb: the incident program expects index "Id" on STOERUNG.ID; Access then reports "'Id' is not an index in this table".
 function Repair-StoerungIndex($Run) {
   if ($Run.TableNames -notcontains 'STOERUNG') { return }
-  if ($Run.Options.SkipIndexFix) { Write-Detail 'Index Id für STOERUNG: übersprungen (/ohneindex)'; return }
-  Invoke-Step 'Index Id für STOERUNG prüfen' {
+  if ($Run.Options.SkipIndexFix) { Write-Detail 'Index Id for STOERUNG: skipped (/noindex)'; return }
+  Invoke-Step 'Check the index Id for STOERUNG' {
     $connection = Open-Connection $Run.Provider $Run.WorkTarget -Password $Run.TargetPassword
     try {
       $hasIdIndex = @(Get-Indexes $connection) | Where-Object { $_.Table -eq 'STOERUNG' -and $_.Name -eq 'Id' }
-      if ($hasIdIndex) { 'vorhanden' } else {
+      if ($hasIdIndex) { 'present' } else {
         try {
           $connection.Execute('CREATE INDEX [Id] ON STOERUNG ([ID])') | Out-Null
-          Write-Detail 'Der Index Id auf STOERUNG.ID fehlte, das Störungsprogramm erwartet ihn.'
-          'neu angelegt'
+          Write-Detail 'The index Id on STOERUNG.ID was missing, the incident program expects it.'
+          'newly created'
         } catch {
-          Add-Finding Warning "Index Id nicht anlegbar (keine Spalte ID?): $($_.Exception.Message)"
-          'nicht möglich'
+          Add-Finding Warning "Index Id cannot be created (no column ID?): $($_.Exception.Message)"
+          'not possible'
         }
       }
     } finally { Close-Quietly $connection }
@@ -1446,18 +1446,18 @@ function Repair-StoerungIndex($Run) {
 function Set-TargetPassword($Run) {
   if (-not $Run.Password -or $Run.TargetPassword) { return }
   if (-not $Run.Dao) {
-    Add-Finding Warning 'Die reparierte Datei hat kein Kennwort mehr (ohne Access-Engine nicht setzbar). In Access neu vergeben.'
+    Add-Finding Warning 'The repaired file no longer has a password (cannot be set without the Access engine). Set it again in Access.'
     return
   }
-  Invoke-Step 'Kennwort der reparierten Datei setzen' {
+  Invoke-Step 'Set the password of the repaired file' {
     try {
       $database = $Run.Dao.OpenDatabase($Run.WorkTarget, $true, $false, '')
       try { $database.NewPassword('', $Run.Password) } finally { $database.Close() }
       $Run.TargetPassword = $Run.Password
-      'wie im Original'
+      'as in the original'
     } catch {
-      Add-Finding Warning "Die reparierte Datei hat kein Kennwort mehr, Setzen scheiterte: $($_.Exception.Message). In Access neu vergeben."
-      'nicht möglich'
+      Add-Finding Warning "The repaired file no longer has a password, setting it failed: $($_.Exception.Message). Set it again in Access."
+      'not possible'
     }
   }
 }
@@ -1473,22 +1473,22 @@ function Test-RepairResult($Run, [switch]$AsFindings) {
         if (-not $sourcePrint) { continue }
         try {
           $difference = Compare-TableFingerprint $sourcePrint (Get-TableFingerprint $targetNet $tableName) $tableName
-        } catch { $difference = "$tableName nach dem Komprimieren nicht lesbar: $($_.Exception.Message)" }
-        if ($difference) { Add-Finding Error "Probekomprimierung: $difference Der Hauptweg würde scheitern." }
-        else { Write-Detail "Probekomprimierung: $tableName unverändert ($($sourcePrint.Count) Zeilen)" }
+        } catch { $difference = "$tableName not readable after compacting: $($_.Exception.Message)" }
+        if ($difference) { Add-Finding Error "Trial compact: $difference The main route would fail." }
+        else { Write-Detail "Trial compact: $tableName unchanged ($($sourcePrint.Count) rows)" }
         continue
       }
-      Invoke-Step "Prüfen: $tableName" {
+      Invoke-Step "Verify: $tableName" {
         # Without a fingerprint the table was unreadable; reading it again shows the real error
         # Columns the rebuild had to leave out are compared on neither side
         $excluded = @($Run.SkippedColumns | Where-Object { $_.Table -eq $tableName } | ForEach-Object { $_.Column })
         if (-not $sourcePrint -or $excluded.Count -gt 0) { $sourcePrint = Get-TableFingerprint $Run.SourceNet $tableName $excluded }
         $difference = Compare-TableFingerprint $sourcePrint (Get-TableFingerprint $targetNet $tableName $excluded) $tableName
         if ($difference) { throw $difference }
-        Write-Detail 'Spaltennamen und -typen gleich'
-        Write-Detail "Zeilenzahl gleich ($($sourcePrint.Count))"
-        Write-Detail 'Prüfsumme jeder Zeile über alle Spalten gleich (Reihenfolge egal)'
-        "alle $($sourcePrint.Count) Zeilen identisch"
+        Write-Detail 'Column names and types identical'
+        Write-Detail "Row count identical ($($sourcePrint.Count))"
+        Write-Detail 'Checksum of every row over all columns identical (row order ignored)'
+        "all $($sourcePrint.Count) rows identical"
       }
     }
     # Access creates MSysCompactError when compacting had to drop damaged records
@@ -1496,7 +1496,7 @@ function Test-RepairResult($Run, [switch]$AsFindings) {
       try {
         $ado = Open-Connection $Run.Provider $Run.WorkTarget -ReadOnly -Password $Run.TargetPassword
         try {
-          if (Test-TableExists $ado 'MSysCompactError') { Add-Finding Warning 'Das Komprimieren hat MSysCompactError angelegt: Access hat beschädigte Datensätze gefunden und vermerkt.' }
+          if (Test-TableExists $ado 'MSysCompactError') { Add-Finding Warning 'Compacting created MSysCompactError: Access found damaged records and noted them.' }
         } finally { Close-Quietly $ado }
       } catch { }
     }
@@ -1506,45 +1506,45 @@ function Test-RepairResult($Run, [switch]$AsFindings) {
 # Check mode: compact a throwaway copy in %TEMP% and compare it, i.e. a dry run of the main path.
 function Test-CompactDryRun($Run) {
   if (-not $Run.Dao) {
-    Add-Finding Warning 'Access-Engine (DAO) nicht gefunden: Eine Reparatur ginge nur über den Notfallweg.'
+    Add-Finding Warning 'Access engine (DAO) not found: a repair would only work via the fallback route.'
     return
   }
-  if (-not (Invoke-CompactRepair $Run 'Probekomprimierung im Temp-Ordner (wie „Komprimieren und reparieren“)')) {
-    Write-Detail 'Eine Reparatur nähme den Notfallweg (Neuaufbau der Tabellen).' Yellow
+  if (-not (Invoke-CompactRepair $Run 'Trial compact in the temp folder (like "Compact and Repair Database")')) {
+    Write-Detail 'A repair would take the fallback route (rebuilding the tables).' Yellow
     $losses = @(Get-RebuildLosses $Run)
-    if ($losses.Count -gt 0) { Add-Finding Warning ('Auf dem Notfallweg gehen verloren: {0}' -f ($losses -join '; ')) }
+    if ($losses.Count -gt 0) { Add-Finding Warning ('The fallback route loses: {0}' -f ($losses -join '; ')) }
     return
   }
-  Invoke-Step 'Probekomprimierung mit dem Original vergleichen' {
+  Invoke-Step 'Compare the trial compact with the original' {
     $Run.TargetPassword = Get-TargetPassword $Run
     $before = @($script:findings | Where-Object { $_.Level -eq 'Error' }).Count
     Test-RepairResult $Run -AsFindings
-    if (@($script:findings | Where-Object { $_.Level -eq 'Error' }).Count -gt $before) { 'Abweichungen, siehe oben' } else { 'Hauptweg würde funktionieren' }
+    if (@($script:findings | Where-Object { $_.Level -eq 'Error' }).Count -gt $before) { 'differences, see above' } else { 'main route would work' }
   }
 }
 
 function Publish-Result($Run) {
-  Invoke-Step 'Reparierte Datei ablegen' {
+  Invoke-Step 'Place the repaired file' {
     Copy-Item -LiteralPath $Run.WorkTarget -Destination $Run.TargetPath
-    Write-Detail ('Original {0} → neu {1} (wird nach "Komprimieren und reparieren" in Access kleiner)' -f (Format-Size $Run.Header.Length), (Format-Size (Get-Item -LiteralPath $Run.TargetPath).Length))
+    Write-Detail ('Original {0} → new {1} (gets smaller after "Compact and Repair Database" in Access)' -f (Format-Size $Run.Header.Length), (Format-Size (Get-Item -LiteralPath $Run.TargetPath).Length))
     $Run.TargetPath
   }
 }
 
 function Write-Summary($Run, [bool]$Succeeded) {
   Write-Host ''
-  Write-Step '•' '──── Zusammenfassung ────' Cyan
-  Write-Detail "Modus:    $(Get-ModeName $Run.Options)" Gray
-  if ($Run.Options.CheckOnly) { Write-Detail "Ergebnis: Prüfprotokoll $($Run.LogPath)" Gray }
+  Write-Step '•' '──── Summary ────' Cyan
+  Write-Detail "Mode:     $(Get-ModeName $Run.Options)" Gray
+  if ($Run.Options.CheckOnly) { Write-Detail "Result:   check log $($Run.LogPath)" Gray }
   elseif ($Succeeded) {
-    $way = if ($Run.RepairMode -eq 'compact') { 'Access-Engine (Hauptweg)' } else { 'Neuaufbau (Notfallweg)' }
-    Write-Detail "Ergebnis: $($Run.TargetPath), repariert per $way" Gray
-  } else { Write-Detail 'Ergebnis: keine _repariert-Datei, das Original ist unverändert' Gray }
-  Write-Detail "Dauer:    $(Format-Duration $Run.Watch.Elapsed)" Gray
+    $way = if ($Run.RepairMode -eq 'compact') { 'Access engine (main route)' } else { 'rebuild (fallback route)' }
+    Write-Detail "Result:   $($Run.TargetPath), repaired by $way" Gray
+  } else { Write-Detail 'Result:   no _repaired file, the original is unchanged' Gray }
+  Write-Detail "Duration: $(Format-Duration $Run.Watch.Elapsed)" Gray
   $errors = @($script:findings | Where-Object { $_.Level -eq 'Error' })
   $warnings = @($script:findings | Where-Object { $_.Level -eq 'Warning' })
-  if ($script:findings.Count -eq 0) { Write-Detail '✓ Keine Auffälligkeiten' Green; return }
-  Write-Detail ("Auffälligkeiten: {0} Fehler, {1} Warnungen" -f $errors.Count, $warnings.Count) Gray
+  if ($script:findings.Count -eq 0) { Write-Detail '✓ Nothing unusual' Green; return }
+  Write-Detail ("Findings: {0} errors, {1} warnings" -f $errors.Count, $warnings.Count) Gray
   foreach ($finding in $script:findings) {
     if ($finding.Level -eq 'Error') { Write-Detail "✕ $($finding.Text)" Red } else { Write-Detail "⚠ $($finding.Text)" Yellow }
   }
@@ -1554,15 +1554,15 @@ function Write-Summary($Run, [bool]$Succeeded) {
 
 # Outcome text for the overview. Pure, tested by scripts/test-script.ps1.
 function Get-RunOutcome($Result) {
-  if ($Result.Cancelled) { return 'abgebrochen' }
-  if (-not $Result.Succeeded) { return 'fehlgeschlagen' }
+  if ($Result.Cancelled) { return 'cancelled' }
+  if (-not $Result.Succeeded) { return 'failed' }
   if ($Result.CheckOnly) {
-    if ($Result.Errors -gt 0) { return 'Prüfung: Fehler gefunden' }
-    if ($Result.Warnings -gt 0) { return 'Prüfung: Warnungen' }
-    return 'Prüfung: in Ordnung'
+    if ($Result.Errors -gt 0) { return 'Check: errors found' }
+    if ($Result.Warnings -gt 0) { return 'Check: warnings' }
+    return 'Check: all good'
   }
-  if ($Result.RepairMode -eq 'compact') { return 'repariert' }
-  return 'repariert (Notfallweg)'
+  if ($Result.RepairMode -eq 'compact') { return 'repaired' }
+  return 'repaired (fallback route)'
 }
 
 # 1 = something failed or was cancelled (also a file that was not found), 2 = a check found errors, else 0.
@@ -1577,13 +1577,13 @@ function Get-ExitCode($Results, [int]$MissingCount) {
 # One line per file at the end of a run with several databases.
 function Write-Overview($Results, [string[]]$Missing) {
   Write-Host ''
-  Write-Host '  ──── Übersicht ────' -ForegroundColor Cyan
+  Write-Host '  ──── Overview ────' -ForegroundColor Cyan
   foreach ($result in $Results) {
     $color = if (-not $result.Succeeded -or $result.Errors -gt 0) { 'Red' } elseif ($result.Warnings -gt 0 -or $result.RepairMode -eq 'rebuild') { 'Yellow' } else { 'Green' }
     Write-Host ('  {0,-32} {1}  ({2})' -f $result.File, (Get-RunOutcome $result), (Format-Duration $result.Duration)) -ForegroundColor $color
-    Write-Host "      Protokoll: $($result.LogPath)" -ForegroundColor DarkGray
+    Write-Host "      Log: $($result.LogPath)" -ForegroundColor DarkGray
   }
-  foreach ($name in $Missing) { Write-Host ('  {0,-32} nicht gefunden' -f $name) -ForegroundColor Red }
+  foreach ($name in $Missing) { Write-Host ('  {0,-32} not found' -f $name) -ForegroundColor Red }
 }
 
 # Repairs or checks one database from start to log file. Every file starts with an empty log and no findings.
@@ -1596,11 +1596,11 @@ function Invoke-DatabaseRun($Options, [string]$SourcePath, [string]$Provider, $D
   # Everything the steps share lives in one hashtable, so functions can update it without $script: scope tricks.
   $extension = [IO.Path]::GetExtension($SourcePath).ToLowerInvariant()
   $baseName = [IO.Path]::GetFileNameWithoutExtension($SourcePath)
-  $workFolder = Join-Path $env:TEMP ('mdb_reparatur_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+  $workFolder = Join-Path $env:TEMP ('mdb_repair_' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
   $run = @{
     Options = $Options; Interactive = $Interactive; Provider = $Provider; Password = $Options.Password; TargetPassword = ''
     SourcePath = $SourcePath; Extension = $extension; OutputFolder = ''; TargetPath = ''; LogPath = ''
-    WorkFolder = $workFolder; WorkSource = (Join-Path $workFolder "quelle$extension"); WorkTarget = (Join-Path $workFolder "ziel$extension")
+    WorkFolder = $workFolder; WorkSource = (Join-Path $workFolder "source$extension"); WorkTarget = (Join-Path $workFolder "target$extension")
     Header = $null; Dao = $Dao; SourceAdo = $null; SourceNet = $null; TableNames = @(); Indexes = @(); SourcePrints = @{}
     LinkedTables = @(); SkippedColumns = @(); Cancelled = $false
     SourceHadCompactErrors = $false; RepairMode = ''; Watch = [Diagnostics.Stopwatch]::StartNew()
@@ -1611,33 +1611,33 @@ function Invoke-DatabaseRun($Options, [string]$SourcePath, [string]$Provider, $D
     $run.OutputFolder = Resolve-OutputFolder $SourcePath $Options.TargetFolder
     if (-not [IO.Directory]::Exists($run.OutputFolder)) { [void][IO.Directory]::CreateDirectory($run.OutputFolder) }
     if ($Options.CheckOnly) {
-      $run.LogPath = Get-FreeTargetPath $run.OutputFolder $baseName '_pruefung' '.log'
+      $run.LogPath = Get-FreeTargetPath $run.OutputFolder $baseName '_check' '.log'
     } else {
-      $run.TargetPath = Get-FreeTargetPath $run.OutputFolder $baseName '_repariert' $extension
+      $run.TargetPath = Get-FreeTargetPath $run.OutputFolder $baseName '_repaired' $extension
       $run.LogPath = [IO.Path]::ChangeExtension($run.TargetPath, '.log')
     }
   } catch {
     $run.OutputFolder = Split-Path -Parent $SourcePath
-    $run.LogPath = Join-Path $run.OutputFolder "${baseName}_reparatur_fehler.log"
-    $setupError = "Zielordner nicht verwendbar: $($_.Exception.Message)"
+    $run.LogPath = Join-Path $run.OutputFolder "${baseName}_repair_error.log"
+    $setupError = "Target folder not usable: $($_.Exception.Message)"
   }
 
   Write-Host ''
-  Write-Step '•' "Quelle:  $SourcePath"
+  Write-Step '•' "Source:  $SourcePath"
   $sourceInfo = Get-Item -LiteralPath $SourcePath
-  Write-Detail ('{0}, zuletzt geändert {1:dd.MM.yyyy HH:mm:ss}' -f (Format-Size $sourceInfo.Length), $sourceInfo.LastWriteTime)
-  if ($Options.CheckOnly) { Write-Step '•' "Prüfprotokoll: $($run.LogPath)" } else { Write-Step '•' "Ziel:    $($run.TargetPath)" }
+  Write-Detail ('{0}, last modified {1:yyyy-MM-dd HH:mm:ss}' -f (Format-Size $sourceInfo.Length), $sourceInfo.LastWriteTime)
+  if ($Options.CheckOnly) { Write-Step '•' "Check log: $($run.LogPath)" } else { Write-Step '•' "Target:  $($run.TargetPath)" }
   foreach ($line in (Get-OptionsSummary $Options ([bool]$run.Password))) { Write-Step '•' $line }
-  Write-Step '•' ('Treiber: {0}, PowerShell {1} ({2}), Windows {3}' -f $Provider, $PSVersionTable.PSVersion, $(if ([Environment]::Is64BitProcess) { '64 Bit' } else { '32 Bit' }), [Environment]::OSVersion.Version)
-  if ($Dao) { Write-Step '•' "Access-Engine: DAO $($Dao.Version)" }
-  else { Write-Step '•' 'Access-Engine (DAO) nicht gefunden: nur Neuaufbau der Tabellen möglich' Yellow }
-  if ($compiledHelpers) { Write-Step '•' 'Kopiermodus: schnell (kompiliert)' }
-  else { Write-Step '•' "Kopiermodus: langsam (PowerShell), Kompilieren nicht möglich: $compileError" Yellow }
+  Write-Step '•' ('Driver: {0}, PowerShell {1} ({2}), Windows {3}' -f $Provider, $PSVersionTable.PSVersion, $(if ([Environment]::Is64BitProcess) { '64-bit' } else { '32-bit' }), [Environment]::OSVersion.Version)
+  if ($Dao) { Write-Step '•' "Access engine: DAO $($Dao.Version)" }
+  else { Write-Step '•' 'Access engine (DAO) not found: only rebuilding the tables is possible' Yellow }
+  if ($compiledHelpers) { Write-Step '•' 'Copy mode: fast (compiled)' }
+  else { Write-Step '•' "Copy mode: slow (PowerShell), compiling not possible: $compileError" Yellow }
   Write-Host ''
 
   try {
     if ($setupError) { throw $setupError }
-    Invoke-Step 'Vorprüfung (Sperre, Dateikopf, Größe, Speicherplatz)' {
+    Invoke-Step 'Pre-checks (lock, file header, size, disk space)' {
       Invoke-PreChecks $run
       $run.Header.Format
     }
@@ -1650,11 +1650,11 @@ function Invoke-DatabaseRun($Options, [string]$SourcePath, [string]$Provider, $D
       Test-CompactDryRun $run
     } else {
       $run.RepairMode = 'rebuild'
-      if ($Options.ForceRebuild) { Write-Detail 'Notfallweg erzwungen (/notfall): Komprimieren wird übersprungen.' Yellow }
-      elseif (-not $run.Dao) { Write-Detail 'Die Access-Engine (DAO) ist nicht verfügbar, nur der Neuaufbau der Tabellen ist möglich.' Yellow }
+      if ($Options.ForceRebuild) { Write-Detail 'Fallback route forced (/fallback): compacting is skipped.' Yellow }
+      elseif (-not $run.Dao) { Write-Detail 'The Access engine (DAO) is not available, only rebuilding the tables is possible.' Yellow }
       elseif (Invoke-CompactRepair $run) { $run.RepairMode = 'compact'; $run.TargetPassword = Get-TargetPassword $run }
       if ($run.RepairMode -eq 'rebuild') {
-        if (-not $Options.ForceRebuild) { Write-Detail 'Weiter mit dem Neuaufbau der Tabellen (Notfallweg).' Yellow }
+        if (-not $Options.ForceRebuild) { Write-Detail 'Going on with rebuilding the tables (fallback route).' Yellow }
         Confirm-RebuildLosses $run
         Invoke-RebuildRepair $run
       }
@@ -1666,30 +1666,30 @@ function Invoke-DatabaseRun($Options, [string]$SourcePath, [string]$Provider, $D
     $succeeded = $true
   } catch {
     Write-Host ''
-    Write-Step '✕' "Fehler: $($_.Exception.Message)" Red
-    Write-Detail "Stelle: $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')" Red
+    Write-Step '✕' "Error: $($_.Exception.Message)" Red
+    Write-Detail "Location: $($_.InvocationInfo.PositionMessage -replace '\s+', ' ')" Red
     if (-not $script:stopReported) { Add-Finding Error $_.Exception.Message -Silent }
-    if ($Options.CheckOnly) { Write-Detail 'Prüfung abgebrochen. Das Original ist unverändert.' Red }
-    else { Write-Detail 'Es wurde keine _repariert-Datei angelegt. Das Original ist unverändert.' Red }
+    if ($Options.CheckOnly) { Write-Detail 'Check aborted. The original is unchanged.' Red }
+    else { Write-Detail 'No _repaired file was created. The original is unchanged.' Red }
   } finally {
     Close-Quietly $run.SourceNet
     Close-Quietly $run.SourceAdo
-    if (-not $succeeded -and -not $Options.CheckOnly) { $run.LogPath = Join-Path $run.OutputFolder "${baseName}_reparatur_fehler.log" }
+    if (-not $succeeded -and -not $Options.CheckOnly) { $run.LogPath = Join-Path $run.OutputFolder "${baseName}_repair_error.log" }
     if ($succeeded -and -not $Options.CheckOnly) {
-      if ($run.RepairMode -eq 'compact') { Write-Detail 'Repariert mit der Access-Engine: Es ist alles erhalten geblieben.' Green }
-      else { Write-Detail 'Repariert per Neuaufbau (Notfallweg): Was nicht übertragbar war, steht oben gelb.' Yellow }
-      Write-Detail 'Tipp: in Access einmal "Datenbanktools > Datenbank komprimieren und reparieren" ausführen.'
-      Write-Detail 'Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.'
+      if ($run.RepairMode -eq 'compact') { Write-Detail 'Repaired with the Access engine: everything was kept.' Green }
+      else { Write-Detail 'Repaired by rebuilding (fallback route): what could not be carried over is shown in yellow above.' Yellow }
+      Write-Detail 'Tip: run "Database Tools > Compact and Repair Database" once in Access.'
+      Write-Detail 'If a program keeps writing to the original, the copy misses all later entries.'
     }
     Write-Summary $run $succeeded
-    if (Save-Log $run.LogPath) { Write-Host "`n  Protokoll gespeichert: $($run.LogPath)" -ForegroundColor DarkGray }
+    if (Save-Log $run.LogPath) { Write-Host "`n  Log saved: $($run.LogPath)" -ForegroundColor DarkGray }
     else {
       $fallbackLog = Join-Path $env:TEMP ([IO.Path]::GetFileName($run.LogPath))
-      if (Save-Log $fallbackLog) { $run.LogPath = $fallbackLog; Write-Host "`n  Zielordner nicht beschreibbar, Protokoll gespeichert: $fallbackLog" -ForegroundColor Yellow }
+      if (Save-Log $fallbackLog) { $run.LogPath = $fallbackLog; Write-Host "`n  Target folder not writable, log saved: $fallbackLog" -ForegroundColor Yellow }
     }
     # Remove-Item fails on 8.3 short TEMP paths (e.g. HE57C~1.NGU); the .NET call does not.
     try { if ([IO.Directory]::Exists($run.WorkFolder)) { [IO.Directory]::Delete($run.WorkFolder, $true) } }
-    catch { Write-Host "  Temp-Ordner nicht gelöscht (harmlos): $($run.WorkFolder)" -ForegroundColor DarkGray }
+    catch { Write-Host "  Temp folder not deleted (harmless): $($run.WorkFolder)" -ForegroundColor DarkGray }
   }
   return [pscustomobject]@{
     File = [IO.Path]::GetFileName($SourcePath); Succeeded = $succeeded; Cancelled = [bool]$run.Cancelled; CheckOnly = [bool]$Options.CheckOnly
@@ -1713,8 +1713,8 @@ if ($options.Errors.Count -gt 0) {
 $interactive = -not $options.NoPause
 
 Write-Host ''
-Write-Host '  Access-Datenbank reparieren' -ForegroundColor Cyan
-Write-Host '  ===========================' -ForegroundColor Cyan
+Write-Host '  Repair Access database' -ForegroundColor Cyan
+Write-Host '  ==========================' -ForegroundColor Cyan
 Write-Host ''
 
 $provider = Get-DatabaseProvider
@@ -1722,13 +1722,13 @@ $powerShell32 = "$env:SystemRoot\SysWOW64\WindowsPowerShell\v1.0\powershell.exe"
 if (-not $provider) {
   if ([Environment]::Is64BitProcess -and (Test-Path -LiteralPath $powerShell32)) {
     # 32-bit Office/ACE or the built-in Jet 4.0 are only visible to 32-bit processes: rerun this script there.
-    Write-Host '  Kein 64-Bit-Datenbanktreiber gefunden, starte 32-Bit-PowerShell …' -ForegroundColor DarkGray
+    Write-Host '  No 64-bit database driver found, starting 32-bit PowerShell …' -ForegroundColor DarkGray
     $env:MDB_ARGS = $rawArguments
     & $powerShell32 -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText(`$env:MDB_SELF, [Text.Encoding]::UTF8))"
     $env:MDB_ARGS = ''
     exit $LASTEXITCODE
   }
-  Write-Step '✕' 'Kein Access-Datenbanktreiber gefunden. Access oder die kostenlose "Microsoft Access Database Engine" installieren.' Red
+  Write-Step '✕' 'No Access database driver found. Install Access or the free "Microsoft Access Database Engine".' Red
   exit 1
 }
 
@@ -1740,14 +1740,14 @@ try {
   Write-Step '✕' $_.Exception.Message Red
   exit 1
 }
-if (@($selection.Paths).Count -eq 0 -and @($selection.Missing).Count -eq 0) { Write-Host 'Abgebrochen.'; exit 0 }
+if (@($selection.Paths).Count -eq 0 -and @($selection.Missing).Count -eq 0) { Write-Host 'Cancelled.'; exit 0 }
 
 $dao = Get-DaoEngine
 $results = New-Object Collections.Generic.List[object]
 foreach ($path in $selection.Paths) {
   if (@($selection.Paths).Count -gt 1) {
     Write-Host ''
-    Write-Host ('  ═══ Datei {0} von {1}: {2} ═══' -f ($results.Count + 1), @($selection.Paths).Count, (Split-Path -Leaf $path)) -ForegroundColor Cyan
+    Write-Host ('  ═══ File {0} of {1}: {2} ═══' -f ($results.Count + 1), @($selection.Paths).Count, (Split-Path -Leaf $path)) -ForegroundColor Cyan
   }
   $results.Add((@(Invoke-DatabaseRun $options $path $provider $dao $interactive))[-1])
 }

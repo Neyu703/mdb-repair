@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { message } from "../core/message";
 import { DEFAULT_OPTIONS } from "../core/report";
 import type { Diagnosis } from "../core/report";
 import { cleared, createAppStore, failed, selectScan, started, succeeded } from "./diagnosis";
@@ -29,14 +30,14 @@ function memoryStorage(initial: Record<string, string> = {}): OptionsStorage & {
   };
 }
 
-describe("scan-Slice", () => {
-  it("beginnt im Ruhezustand mit den Standardoptionen", () => {
+describe("scan slice", () => {
+  it("starts idle with the default options", () => {
     const state = createAppStore().getState();
     expect(selectScan(state)).toEqual({ status: "idle" });
     expect(selectOptions(state)).toEqual(DEFAULT_OPTIONS);
   });
 
-  it("durchläuft Lesen, Ergebnis und Zurücksetzen", () => {
+  it("goes through reading, result and reset", () => {
     const store = createAppStore();
     store.dispatch(started({ file, options }));
     expect(selectScan(store.getState())).toEqual({ status: "reading", file, options });
@@ -46,17 +47,17 @@ describe("scan-Slice", () => {
     expect(selectScan(store.getState())).toEqual({ status: "idle" });
   });
 
-  it("speichert einen Fehler samt Befunden", () => {
+  it("stores an error together with findings", () => {
     const store = createAppStore();
-    const findings = [{ check: "header", severity: "error", title: "Abgeschnitten", detail: "Die Datei endet mitten in einer Seite." }] as const;
+    const findings = [{ check: "header", severity: "error", title: message("header.truncated.title"), detail: message("header.truncated.detail", { pageSize: 4096, rest: 100 }) }] as const;
     store.dispatch(started({ file, options }));
-    store.dispatch(failed({ file, options, error: "kaputt", findings: [...findings] }));
-    expect(store.getState().scan).toEqual({ status: "failed", file, options, error: "kaputt", findings });
+    store.dispatch(failed({ file, options, error: message("worker.unreadable"), findings: [...findings] }));
+    expect(store.getState().scan).toEqual({ status: "failed", file, options, error: message("worker.unreadable"), findings });
   });
 });
 
-describe("createAppStore mit Speicher", () => {
-  it("lädt gespeicherte Optionen und schreibt nur echte Änderungen zurück", () => {
+describe("createAppStore with storage", () => {
+  it("loads stored options and writes back real changes only", () => {
     const storage = memoryStorage({ [OPTIONS_KEY]: JSON.stringify({ ...DEFAULT_OPTIONS, rowLimit: 1000 }) });
     const setItem = vi.spyOn(storage, "setItem");
     const store = createAppStore(storage);

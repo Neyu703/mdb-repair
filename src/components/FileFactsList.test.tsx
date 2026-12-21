@@ -5,27 +5,27 @@ import { facts } from "./__fixtures__/diagnosis";
 import { FileFactsList } from "./FileFactsList";
 
 describe("FileFactsList", () => {
-  it("zeigt Format, Größe, Seitengröße, Erstellung und Kennwort", () => {
+  it("shows format, size, page size, creation and password", () => {
     render(<FileFactsList facts={facts({ creationDate: "2023-11-14T09:05:00", hasPassword: true })} />);
-    const list = screen.getByLabelText("Dateikopf");
+    const list = screen.getByLabelText("File header");
     expect(list).toHaveTextContent("FormatJet 4 (Access 2000–2003)");
-    expect(list).toHaveTextContent("Größe13,5 MB (14.155.776 Byte)");
-    expect(list).toHaveTextContent("Seitengröße4.096 Byte");
-    expect(list).toHaveTextContent("Erstellt14.11.2023, 09:05");
-    expect(list).toHaveTextContent("Kennwortgesetzt");
+    expect(list).toHaveTextContent("Size13.5 MB (14,155,776 bytes)");
+    expect(list).toHaveTextContent("Page size4,096 bytes");
+    expect(list).toHaveTextContent("CreatedNov 14, 2023, 9:05 AM");
+    expect(list).toHaveTextContent("Passwordset");
   });
 
-  it("nennt unbekannte Werte", () => {
+  it("names unknown values", () => {
     render(<FileFactsList facts={facts({ format: null, pageSize: null, creationDate: null })} />);
-    const list = screen.getByLabelText("Dateikopf");
-    expect(list).toHaveTextContent("Formatunbekannt");
-    expect(list).toHaveTextContent("Seitengrößeunbekannt");
-    expect(list).toHaveTextContent("Erstelltunbekannt");
-    expect(list).toHaveTextContent("Kennwortkeins");
+    const list = screen.getByLabelText("File header");
+    expect(list).toHaveTextContent("Formatunknown");
+    expect(list).toHaveTextContent("Page sizeunknown");
+    expect(list).toHaveTextContent("Createdunknown");
+    expect(list).toHaveTextContent("Passwordnone");
   });
 
-  it("zeigt ein unlesbares Erstellungsdatum unverändert", () => {
-    render(<FileFactsList facts={facts({ creationDate: "irgendwann" })} />);
-    expect(screen.getByLabelText("Dateikopf")).toHaveTextContent("Erstelltirgendwann");
+  it("shows an unreadable creation date unchanged", () => {
+    render(<FileFactsList facts={facts({ creationDate: "sometime" })} />);
+    expect(screen.getByLabelText("File header")).toHaveTextContent("Createdsometime");
   });
 });

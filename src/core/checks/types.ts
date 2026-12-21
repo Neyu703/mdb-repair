@@ -1,5 +1,7 @@
 import type MDBReader from "mdb-reader";
 import type { Column, Value } from "mdb-reader";
+import { message } from "../message";
+import type { MessageKey, MessageValue } from "../message";
 import type { CheckId, CheckOptions, Finding, IncidentTable, LostObjects, Severity, TableReport } from "../report";
 
 export type Reader = Pick<MDBReader, "getTableNames" | "getTable">;
@@ -47,6 +49,11 @@ export type Check = {
 
 type Where = { table?: string; column?: string };
 
-export function finding(check: CheckId, severity: Severity, title: string, detail: string, where: Where = {}): Finding {
-  return { check, severity, title, detail, ...where };
+/** Keys that have both `<key>.title` and `<key>.detail` in the translations. */
+type TitleKey<Key extends string> = Key extends `${infer Base}.title` ? (`${Base}.detail` extends MessageKey ? Base : never) : never;
+export type FindingKey = TitleKey<MessageKey>;
+
+/** A finding is named by a key; its title and detail are the messages `<key>.title` and `<key>.detail`. */
+export function finding(check: CheckId, severity: Severity, key: FindingKey, { values, ...where }: Where & { values?: Record<string, MessageValue> } = {}): Finding {
+  return { check, severity, title: message(`${key}.title`), detail: message(`${key}.detail`, values), ...where };
 }

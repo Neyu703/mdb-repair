@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { message } from "../core/message";
 import { DEFAULT_OPTIONS } from "../core/report";
 import type { Finding } from "../core/report";
 import { createAppStore } from "../store/diagnosis";
@@ -15,8 +16,8 @@ import { WORKER_FAILED, createDiagnosisWorker, useDiagnosis } from "./useDiagnos
 const report = diagnosis();
 const options = DEFAULT_OPTIONS;
 const MODIFIED = 1_700_000_000_000;
-const database = (name = "a.mdb"): File => new File(["daten"], name, { lastModified: MODIFIED });
-const info = (name = "a.mdb", size = 5): FileInfo => ({ name, size, modified: MODIFIED });
+const database = (name = "a.mdb"): File => new File(["data"], name, { lastModified: MODIFIED });
+const info = (name = "a.mdb", size = 4): FileInfo => ({ name, size, modified: MODIFIED });
 
 function renderDiagnosis(createWorker?: () => Worker) {
   const store = createAppStore();
@@ -29,7 +30,7 @@ afterEach(() => {
 });
 
 describe("useDiagnosis", () => {
-  it("schickt die Datei an den Worker und übernimmt die Diagnose", () => {
+  it("sends the file to the worker and takes over the diagnosis", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);
     const file = database();
@@ -43,18 +44,18 @@ describe("useDiagnosis", () => {
     expect(workers[0].terminate).toHaveBeenCalledTimes(1);
   });
 
-  it("übernimmt eine Fehlermeldung des Workers samt Befunden", () => {
+  it("takes over an error message of the worker with its findings", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);
-    const findings: Finding[] = [{ check: "header", severity: "error", title: "Kein Access-Dateikopf", detail: "Die Datei beginnt nicht wie eine Access-Datei." }];
+    const findings: Finding[] = [{ check: "header", severity: "error", title: message("header.foreign.title"), detail: message("header.foreign.detail") }];
 
     act(() => result.current.scanFile(database()));
-    act(() => workers[0].reply({ error: "nicht lesbar", findings }));
-    expect(result.current.scan).toEqual({ status: "failed", file: info("a.mdb"), options, error: "nicht lesbar", findings });
+    act(() => workers[0].reply({ error: message("worker.unreadable"), findings }));
+    expect(result.current.scan).toEqual({ status: "failed", file: info("a.mdb"), options, error: message("worker.unreadable"), findings });
     expect(workers[0].terminate).toHaveBeenCalled();
   });
 
-  it("meldet einen abgestürzten Worker", () => {
+  it("reports a crashed worker", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);
 
@@ -64,47 +65,47 @@ describe("useDiagnosis", () => {
     expect(workers[0].terminate).toHaveBeenCalled();
   });
 
-  it("meldet einen Worker, der sich nicht starten lässt", () => {
+  it("reports a worker that cannot be started", () => {
     const { result } = renderDiagnosis(() => {
-      throw new Error("kein Worker");
+      throw new Error("no worker");
     });
 
     act(() => result.current.scanFile(database()));
     expect(result.current.scan).toEqual({ status: "failed", file: info("a.mdb"), options, error: WORKER_FAILED, findings: [] });
   });
 
-  it("ignoriert Antworten eines abgelösten Workers", () => {
+  it("ignores replies of a superseded worker", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);
 
-    act(() => result.current.scanFile(database("alt.mdb")));
-    act(() => result.current.scanFile(database("neu.mdb")));
+    act(() => result.current.scanFile(database("old.mdb")));
+    act(() => result.current.scanFile(database("new.mdb")));
     expect(workers[0].terminate).toHaveBeenCalled();
 
     act(() => workers[0].reply({ report }));
     act(() => workers[0].fail());
-    expect(result.current.scan).toEqual({ status: "reading", file: info("neu.mdb"), options });
+    expect(result.current.scan).toEqual({ status: "reading", file: info("new.mdb"), options });
 
     act(() => workers[1].reply({ report }));
-    expect(result.current.scan).toEqual({ status: "ready", file: info("neu.mdb"), options, report });
+    expect(result.current.scan).toEqual({ status: "ready", file: info("new.mdb"), options, report });
   });
 
-  it("weist eine ungültige Datei ab, ohne einen Worker zu starten", () => {
+  it("rejects an invalid file without starting a worker", () => {
     const { create } = workerFactory();
     const { result } = renderDiagnosis(create);
 
-    act(() => result.current.scanFile(new File([], "leer.mdb", { lastModified: MODIFIED })));
+    act(() => result.current.scanFile(new File([], "empty.mdb", { lastModified: MODIFIED })));
     expect(result.current.scan).toEqual({
       status: "failed",
-      file: info("leer.mdb", 0),
+      file: info("empty.mdb", 0),
       options,
-      error: expect.stringContaining("leer"),
+      error: message("validate.empty"),
       findings: [],
     });
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("prüft die letzte Datei mit den aktuellen Optionen erneut", () => {
+  it("checks the last file again with the current options", () => {
     const { create, workers } = workerFactory();
     const { result, store } = renderDiagnosis(create);
     const file = database();
@@ -129,7 +130,7 @@ describe("useDiagnosis", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
-  it("bricht beim Zurücksetzen den laufenden Worker ab", () => {
+  it("cancels the running worker on reset", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);
 
@@ -139,7 +140,7 @@ describe("useDiagnosis", () => {
     expect(result.current.scan).toEqual({ status: "idle" });
   });
 
-  it("beendet den Worker beim Unmount", () => {
+  it("terminates the worker on unmount", () => {
     const { create, workers } = workerFactory();
     const { result, unmount } = renderDiagnosis(create);
 
@@ -148,7 +149,7 @@ describe("useDiagnosis", () => {
     expect(workers[0].terminate).toHaveBeenCalled();
   });
 
-  it("startet ohne eigene Fabrik den Diagnose-Worker als Modul", () => {
+  it("starts the diagnosis worker as a module without its own factory", () => {
     const created: { url: unknown; options: unknown }[] = [];
     vi.stubGlobal(
       "Worker",
@@ -169,7 +170,7 @@ describe("useDiagnosis", () => {
     expect(created[0].options).toEqual({ type: "module" });
   });
 
-  it("createDiagnosisWorker scheitert ohne Worker-Unterstützung", () => {
+  it("createDiagnosisWorker fails without worker support", () => {
     vi.stubGlobal("Worker", undefined);
     expect(() => createDiagnosisWorker()).toThrow();
   });

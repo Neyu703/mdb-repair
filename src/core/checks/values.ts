@@ -1,8 +1,8 @@
 import type { Column, Value } from "mdb-reader";
 import type { Finding } from "../report";
-import { formatNumber, plural } from "../text";
+import { message } from "../message";
 import { finding } from "./types";
-import type { Check, TableScan } from "./types";
+import type { Check, FindingKey, TableScan } from "./types";
 
 /** Access stores dates from 1.1.100 to 31.12.9999; anything else means the bytes are not a date. */
 export function isImpossibleDate(value: Value): boolean {
@@ -18,17 +18,14 @@ export function isGarbledText(value: Value): boolean {
   return typeof value === "string" && GARBLED.test(value);
 }
 
-type Rule = { test: (value: Value) => boolean; severity: Finding["severity"]; title: string; meaning: string };
+type Rule = { test: (value: Value) => boolean; severity: Finding["severity"]; key: FindingKey };
+
+const GARBLED_RULE: Rule = { test: isGarbledText, severity: "warning", key: "values.garbled" };
 
 const RULES: Partial<Record<Column["type"], Rule>> = {
-  datetime: {
-    test: isImpossibleDate,
-    severity: "warning",
-    title: "Unmögliches Datum",
-    meaning: "Das Datum liegt außerhalb dessen, was Access speichern kann. Das deutet auf eine beschädigte Datenseite.",
-  },
-  text: { test: isGarbledText, severity: "warning", title: "Zeichensalat", meaning: "Der Text enthält Steuer- oder Ersatzzeichen. Das deutet auf beschädigte Daten." },
-  memo: { test: isGarbledText, severity: "warning", title: "Zeichensalat", meaning: "Der Text enthält Steuer- oder Ersatzzeichen. Das deutet auf beschädigte Daten." },
+  datetime: { test: isImpossibleDate, severity: "warning", key: "values.impossibleDate" },
+  text: GARBLED_RULE,
+  memo: GARBLED_RULE,
 };
 
 function columnFindings(scan: TableScan, column: Column): Finding[] {
@@ -44,8 +41,7 @@ function columnFindings(scan: TableScan, column: Column): Finding[] {
     }
   });
   if (count === 0) return [];
-  const detail = `${plural(count, "Wert ist", "Werte sind")} betroffen, zuerst in Zeile ${formatNumber(first + 1)}. ${rule.meaning}`;
-  return [finding("values", rule.severity, rule.title, detail, { table: scan.name, column: column.name })];
+  return [finding("values", rule.severity, rule.key, { values: { affected: message("values.affected", { count }), row: first + 1 }, table: scan.name, column: column.name })];
 }
 
 function runTable(scan: TableScan): Finding[] {

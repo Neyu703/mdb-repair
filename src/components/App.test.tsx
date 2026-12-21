@@ -8,22 +8,22 @@ import { workerFactory } from "./__fixtures__/fakeWorker";
 import { App, REPOSITORY_URL } from "./App";
 
 describe("App", () => {
-  it("zeigt Prüfung und Reparatur und reicht die Worker-Fabrik durch", async () => {
+  it("shows check and repair and passes the worker factory on", async () => {
     const { create } = workerFactory();
     render(
       <Provider store={createAppStore()}>
         <App createWorker={create} />
       </Provider>,
     );
-    expect(screen.getByRole("heading", { level: 1, name: "Access-Datenbank reparieren" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Prüfen" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Reparieren" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Repair Access database" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Check" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Repair" })).toBeInTheDocument();
 
-    expect(screen.getByText("„Id“ ist in dieser Tabelle kein Index.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Quelltext auf GitHub" })).toHaveAttribute("href", REPOSITORY_URL);
+    expect(screen.getByText("'Id' is not an index in this table.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Source code on GitHub" })).toHaveAttribute("href", REPOSITORY_URL);
     expect(screen.getByText(/SmartScreen/)).toBeInTheDocument();
 
-    await userEvent.upload(screen.getByLabelText("Access-Datenbank auswählen"), new File(["daten"], "a.mdb"));
+    await userEvent.upload(screen.getByLabelText("Choose an Access database"), new File(["data"], "a.mdb"));
     expect(create).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,95 +1,105 @@
 # mdb-repair
 
-Rettet Access-Datenbanken (`.mdb`, `.accdb`), die Access nicht mehr öffnet, etwa mit „`Id` ist in dieser Tabelle kein Index“ oder wenn „Komprimieren und reparieren“ scheitert. Eine einzige Datei, keine Installation, kein Python.
+Rescues Access databases (`.mdb`, `.accdb`) that Access no longer opens, for example with "`'Id' is not an index in this table`" or when "Compact and Repair Database" fails. A single file, no installation, no Python.
 
-## Web-App
+## Web app
 
-Die [Browserdiagnose](https://neyu703.github.io/mdb-repair/) prüft die Datei in acht Modulen, jedes einzeln abschaltbar unter „Prüfoptionen“ (Voreinstellungen „Schnell“ und „Gründlich“, Zeilenlimit je Tabelle, gespeichert im Browser):
+The [browser diagnosis](https://neyu703.github.io/mdb-repair/) checks the file in eight modules, each switchable under "Check options" (presets "Quick" and "Thorough", row limit per table, stored in the browser):
 
-- **Dateikopf** (auch bei unlesbaren Dateien): Jet 3 bis ACE 16, abgeschnittene Datei, 2-GB-Grenze, Kennwort oder Verschlüsselung, keine Access-Datei.
-- **Tabellen:** jede Zeile lesen, mit dem Tabellenkopf vergleichen, Lesefehler auf Deutsch erklärt.
-- **Spalten** (gründlich): bei Lesefehlern die kaputte Spalte eingrenzen, unbekannte Typen.
-- **Schlüssel** (gründlich): doppelte oder leere Werte in AutoWert- und ID-Spalten, typischer Grund für kaputte Indizes.
-- **Werte** (gründlich): unmögliche Datumswerte, Zeichensalat in Text.
-- **Objekte:** Abfragen, Formulare, Berichte, Makros, VBA und Beziehungen aus `MSysObjects`/`MSysRelationships`, verknüpfte Tabellen, `~TMP`-Reste.
-- **Namen:** reservierte Wörter, Sonderzeichen, doppelte Tabellen- und Spaltennamen.
-- **Störungsprogramm:** ob `STOERUNG` die Spalte `ID` für den Index `Id` hat. Indizes selbst kann der Browser nicht lesen.
+- **File header** (also for unreadable files): Jet 3 to ACE 16, truncated file, 2 GB limit, password or encryption, not an Access file.
+- **Tables:** read every row, compare it with the table header, read errors explained in plain words.
+- **Columns** (thorough): narrow down the broken column on read errors, unknown types.
+- **Keys** (thorough): duplicate or empty values in AutoNumber and ID columns, a typical cause of broken indexes.
+- **Values** (thorough): impossible dates, garbled text in text columns.
+- **Objects:** queries, forms, reports, macros, VBA and relationships from `MSysObjects`/`MSysRelationships`, linked tables, `~TMP` leftovers.
+- **Names:** reserved words, special characters, duplicate table and column names.
+- **Incident program:** whether `STOERUNG` has the column `ID` for the index `Id`. The browser cannot read indexes themselves.
 
-Befunde lassen sich nach Fehler, Warnung und Hinweis filtern, Tabellen durchsuchen, der Bericht als Text oder JSON herunterladen oder kopieren. Die Datei wird weder hochgeladen noch verändert, gelesen wird in einem Web Worker, Tabelle für Tabelle. Jedes Modul liegt in `src/core/checks/`, neue Prüfungen kommen dort plus in `CHECK_IDS`/`CHECK_INFO` (`src/core/report.ts`) dazu.
+Findings can be filtered by error, warning and note, tables searched, and the report downloaded or copied as text or JSON. The file is neither uploaded nor changed; it is read in a web worker, table by table. Every module lives in `src/core/checks/`; new checks go there plus into `CHECK_IDS`/`CHECK_INFO` (`src/core/report.ts`).
 
-Für die Entwicklung im Projektordner `pnpm install --frozen-lockfile` und `pnpm dev` ausführen. `pnpm test` prüft Diagnose, Zustand und Oberfläche, unter anderem gegen die synthetische Testdatenbank `src/core/__fixtures__/sample.mdb` (neu bauen mit `scripts/make-fixture.ps1`, braucht Access unter Windows). `pnpm build` legt die statische Seite mitsamt Skript unter `site/` ab, siehe [Deployment](#deployment). Styling kommt aus der privaten Bibliothek `react-lib`. `pnpm install` braucht deshalb Lesezugriff auf sie, ohne den lassen sich nur das Skript und die fertige Seite in `site/` nutzen.
+For development run `pnpm install --frozen-lockfile` and `pnpm dev` in the project folder. `pnpm test` checks diagnosis, state and UI, among other things against the synthetic test database `src/core/__fixtures__/sample.mdb` (rebuild it with `scripts/make-fixture.ps1`, needs Access on Windows). `pnpm build` puts the static page and the script into `site/`, see [Deployment](#deployment). Styling comes from the private library `react-lib`, so `pnpm install` needs read access to it; without it only the script and the finished page in `site/` can be used.
 
-## Benutzung
+## Languages (i18n)
 
-1. `MDB_reparieren.cmd` neben die kaputte Datenbank legen.
-2. Doppelklicken und im Startmenü wählen (Enter = 1): `[1]` Reparieren, `[2]` Nur prüfen, `[3]` Alle Datenbanken im Ordner reparieren, `[O]` weitere Optionen (Zielordner, Notfallweg erzwingen, Index-Korrektur aus). Bei 1 die Nummer der Datei eingeben. Liegt nur eine Datenbank im Ordner, reicht Enter. Man kann auch eine oder mehrere Datenbanken auf die `.cmd` ziehen (dann gibt es nur 1 und 2) oder während der Abfrage eine Datei ins Fenster ziehen. Bei mehreren Dateien läuft jede für sich mit eigenem Protokoll, am Ende steht eine Übersicht.
-3. Neben dem Original entstehen `<Name>_repariert.mdb` und `<Name>_repariert.log`. Gibt es die schon, wird hochgezählt: `_repariert_2`, `_3` …
-4. Die neue Datei in Access öffnen und einmal „Datenbanktools → Datenbank komprimieren und reparieren“ ausführen, danach ist sie wieder kleiner.
+The page is available in English and German and switches with the language control in the header. The first visit follows the browser language (fallback English); the choice is stored in `localStorage` and also sets `<html lang>` and the page title. The check engine (`src/core`, runs in the worker) never contains display text: it returns message keys plus values (`src/core/message.ts`), and the UI renders them in the chosen language. The text export and the JSON export use the chosen language too; the JSON additionally keeps the message keys and a `language` field.
 
-Das Original wird nie verändert. Schlägt etwas fehl, entsteht keine `_repariert`-Datei, nur `<Name>_reparatur_fehler.log` neben dem Original (bzw. im Zielordner).
+- Translations live in `src/i18n/en.json` and `src/i18n/de.json` (flat keys, plurals as `_one`/`_other`). English is the source: the key type is derived from `en.json`, so a missing key fails the type check, and a test compares the key sets and placeholders of both files.
+- To add a language: copy `en.json` to `<code>.json`, translate it, and register it in `LANGUAGES` and the resources in `src/i18n/index.ts`.
+- `src/i18n/shared/` (`createI18n.ts`, `LanguageSwitcher.tsx`) is app-independent and only depends on `react`, `i18next`, `react-i18next` and the `Segmented` control of `react-lib`. It can be moved into a shared package unchanged.
+- The Windows script `MDB_repair.cmd` is English only; it is a console tool, not part of the page.
 
-Für Verknüpfungen und Automatisierung gibt es Schalter, `MDB_reparieren.cmd /?` zeigt sie. Mit Schaltern entfällt das Startmenü.
+## Usage
 
-| Schalter | Wirkung |
+1. Put `MDB_repair.cmd` next to the broken database.
+2. Double-click it and choose in the start menu (Enter = 1): `[1]` Repair, `[2]` Check only, `[3]` Repair all databases in the folder, `[O]` more options (target folder, force the fallback route, skip the index fix). For 1 enter the number of the file; if the folder holds only one database, Enter is enough. You can also drag one or more databases onto the `.cmd` (then only 1 and 2 are offered) or drag a file into the window when asked. With several files each one runs on its own with its own log, and an overview follows at the end.
+3. Next to the original `<name>_repaired.mdb` and `<name>_repaired.log` are created. If they exist already, the number counts up: `_repaired_2`, `_3` …
+4. Open the new file in Access and run "Database Tools → Compact and Repair Database" once; afterwards it is smaller again.
+
+The original is never changed. If something fails, no `_repaired` file is created, only `<name>_repair_error.log` next to the original (or in the target folder).
+
+For shortcuts and automation there are switches, `MDB_repair.cmd /?` shows them. With switches the start menu is skipped.
+
+| Switch | Effect |
 | --- | --- |
-| `/pruefen` | Nur prüfen: alles lesen und im Temp-Ordner testweise komprimieren, es entsteht nur `<Name>_pruefung.log` |
-| `/notfall` | Notfallweg erzwingen, Komprimieren überspringen |
-| `/ohneindex` | Den Index `Id` für `STOERUNG` nicht anlegen |
-| `/ziel:<Ordner>` | Ergebnis und Protokoll in diesen Ordner (wird angelegt, relativ zum Ordner der Datenbank) |
-| `/kennwort:<Wort>` | Kennwort einer geschützten Datenbank für alle angegebenen Dateien, steht nie im Protokoll; die reparierte Datei bekommt dasselbe Kennwort. Das Wort steht im Klartext in der Prozessliste, deshalb besser weglassen: das Skript fragt dann verdeckt danach |
-| `/ohnepause` | Keine Rückfragen, am Ende keine Pause |
+| `/check` | Check only: read everything and try a compact in the temp folder; only `<name>_check.log` is created |
+| `/fallback` | Force the fallback route, skip compacting |
+| `/noindex` | Do not create the index `Id` for `STOERUNG` |
+| `/target:<folder>` | Result and log go into this folder (created if needed, relative to the database's folder) |
+| `/password:<word>` | Password of a protected database for all given files, never in the log; the repaired file gets the same password. The word appears in plain text in the process list, so better leave it out: the script then asks for it, hidden |
+| `/nopause` | No questions, no pause at the end |
 
-Beispiel: `MDB_reparieren.cmd "D:\Daten\STOER2000.mdb" "D:\Daten\ANDERE.mdb" /ziel:D:\Repariert /ohnepause`. Werte mit Leer- oder Sonderzeichen in Anführungszeichen setzen. Rückgabewert: 0 = alles fertig, 1 = eine Datei scheiterte, wurde abgebrochen oder nicht gefunden, 2 = `/pruefen` hat Fehler gefunden.
+Example: `MDB_repair.cmd "D:\Data\STOER2000.mdb" "D:\Data\OTHER.mdb" /target:D:\Repaired /nopause`. Put values with blanks or special characters in double quotes. Exit code: 0 = all done, 1 = a file failed, was cancelled or not found, 2 = `/check` found errors.
 
-**Rückfragen bei Risiken** (nur mit Terminal): Sperrdatei vorhanden (`[W]arten` bis sie weg ist, `[T]rotzdem` als Schnappschuss oder `[A]bbrechen`) und ein Notfallweg, bei dem etwas verloren ginge (`J` = trotzdem, Enter = abbrechen, die Datei zählt dann als „abgebrochen“). Mit `/notfall` ist der Verlust ausdrücklich gewünscht, mit `/ohnepause` ohne `/notfall` gilt „nein“, damit nichts unbemerkt verloren geht.
+**Questions on risks** (terminal only): a lock file exists (`[W]ait` until it is gone, `[C]ontinue` anyway as a snapshot, or `[A]bort`), and a fallback route that would lose something (`Y` = go on, Enter = cancel, the file then counts as "cancelled"). With `/fallback` the loss is explicitly wanted; with `/nopause` and without `/fallback` the answer is "no", so nothing is lost unnoticed.
 
-**Kennwort:** Ist die Datenbank kennwortgeschützt und ohne `/kennwort:` gestartet, fragt das Skript bis zu dreimal danach (verdeckte Eingabe). Das Kennwort steht nie im Protokoll. Die reparierte Datei bekommt es zurück; klappt das nicht, meldet das Skript, dass es in Access neu gesetzt werden muss.
+**Password:** if the database is password protected and the script was started without `/password:`, it asks up to three times (hidden input). The password never appears in the log. The repaired file gets it back; if that fails, the script says it has to be set again in Access.
 
-## Was passiert
+## What happens
 
-1. Vorprüfung, bevor etwas kopiert wird: Sperrdatei (`.ldb`/`.laccdb`, dazu ob die Datei wirklich geöffnet ist), Lesbarkeit und Schreibschutz, Dateikopf (`Standard Jet DB`/`Standard ACE DB`, Version von Jet 3 bis ACE 16, passt die Endung), abgeschnittene Datei (Länge kein Vielfaches der Seitengröße), Größe (ab 1,8 GB Warnung, über 2 GB Abbruch), Schreibrecht im Zielordner und freier Platz (`%TEMP%` dreimal die Dateigröße, Zielordner anderthalbmal; Netzwerkpfade werden nicht geprüft).
-2. Kopie der Datenbank in `%TEMP%` anlegen und per SHA-256 prüfen, dass sie dem Original gleicht.
-3. Tabellen, Indizes und Abfragen auslesen und jede Zeile jeder Tabelle lesen. Gemeldet werden unlesbare Zeilen (wie viele vor dem Fehler lesbar waren), Zeilenzahl laut Tabelle ungleich lesbaren Zeilen, doppelte Werte in AutoWert-Spalten (zerstören typischerweise den Primärschlüssel), ein fehlender Index `Id` bei `STOERUNG` und eine `MSysCompactError`-Tabelle von einem früheren verlustreichen Komprimieren. Verknüpfte Tabellen werden gemeldet, aber nicht geprüft. Bei Kennwortfehlern fragt das Skript nach dem Kennwort oder nennt `/kennwort:…`.
-4. **Hauptweg:** Die Kopie mit der Access-Engine (DAO) komprimieren, das ist dasselbe wie „Komprimieren und reparieren“ in Access. Dabei bleibt alles erhalten: Tabellen, Indizes, Feldeigenschaften, Abfragen, Beziehungen, Formulare, Berichte, Makros und VBA. Verwirft die Engine dabei beschädigte Datensätze (`MSysCompactError` hat neue Einträge), gilt der Hauptweg als gescheitert und es geht mit dem Notfallweg weiter, damit nichts still verloren geht.
-5. **Notfallweg**, nur wenn Schritt 4 scheitert oder mit `/notfall`: neue Datei anlegen, Tabellen mit denselben Spalten und Typen erstellen, alle Zeilen kopieren (AutoWert-Spalten behalten ihre Werte), Indizes übernehmen, dann per DAO Feldeigenschaften, Beziehungen, Abfragen und verknüpfte Tabellen übertragen. Spalten mit einem Typ ohne Gegenstück (etwa Mehrwertfelder) lässt das Skript aus und meldet sie. Gibt es etwas, das dabei verloren ginge, fragt es vorher nach.
-6. Bei `STOERUNG` den Index `Id` auf `ID` anlegen, falls er fehlt (nicht mit `/ohneindex`). Das Störungsprogramm erwartet ihn, sonst meldet Access „Id ist in dieser Tabelle kein Index“.
-7. Hatte das Original ein Kennwort, bekommt die reparierte Datei dasselbe.
-8. Prüfen: Spalten, Zeilenzahl und eine Prüfsumme jeder Zeile über alle Spalten müssen gleich sein, die Reihenfolge der Zeilen ist egal (ausgelassene Spalten zählen auf beiden Seiten nicht mit).
-9. Erst dann die Datei neben das Original (oder in den Zielordner) legen.
+1. Pre-checks before anything is copied: lock file (`.ldb`/`.laccdb`, and whether the file is really open), readability and read-only flag, file header (`Standard Jet DB`/`Standard ACE DB`, version from Jet 3 to ACE 16, does the extension fit), truncated file (length not a multiple of the page size), size (warning from 1.8 GB, abort above 2 GB), write permission in the target folder and free space (`%TEMP%` three times the file size, target folder one and a half times; network paths are not checked).
+2. Copy the database into `%TEMP%` and verify with SHA-256 that it equals the original.
+3. Read tables, indexes and queries and read every row of every table. Reported are unreadable rows (how many were readable before the error), row count according to the table differing from the readable rows, duplicate values in AutoNumber columns (typically break the primary key), a missing index `Id` on `STOERUNG`, and an `MSysCompactError` table left by an earlier lossy compact. Linked tables are reported but not checked. On password errors the script asks for the password or names `/password:…`.
+4. **Main route:** compact the copy with the Access engine (DAO), which is the same as "Compact and Repair Database" in Access. Everything is kept: tables, indexes, field properties, queries, relationships, forms, reports, macros and VBA. If the engine discards damaged records (`MSysCompactError` has new entries), the main route counts as failed and the fallback route takes over, so nothing is lost silently.
+5. **Fallback route**, only if step 4 fails or with `/fallback`: create a new file, create tables with the same columns and types, copy all rows (AutoNumber columns keep their values), carry over indexes, then carry over field properties, relationships, queries and linked tables with DAO. Columns of a type without a counterpart (such as multi-value fields) are skipped and reported. If something would be lost, it asks first.
+6. For `STOERUNG` create the index `Id` on `ID` if it is missing (not with `/noindex`). The incident program expects it, otherwise Access reports "'Id' is not an index in this table".
+7. If the original had a password, the repaired file gets the same one.
+8. Verify: columns, row count and a checksum of every row over all columns must be identical; row order does not matter (skipped columns count on neither side).
+9. Only then place the file next to the original (or in the target folder).
 
-Mit `/pruefen` laufen nur die Schritte 1 bis 3, dazu ein Probe-Komprimieren im Temp-Ordner samt Vergleich aus Schritt 8. So sieht man vorher, ob der Hauptweg klappt.
+With `/check` only steps 1 to 3 run, plus a trial compact in the temp folder with the comparison of step 8, so you can see beforehand whether the main route works.
 
-Jeder Schritt steht mit Uhrzeit, Details und Dauer im Fenster und im Protokoll. Am Ende fasst ein Block Modus, Ergebnis, Dauer und alle Warnungen (⚠) und Fehler (✕) zusammen.
+Every step appears with time, details and duration in the window and in the log. At the end a block summarises mode, result, duration and all warnings (⚠) and errors (✕).
 
-## Was verloren gehen kann
+## What can be lost
 
-Auf dem Hauptweg nichts. Nur auf dem Notfallweg fehlen Formulare, Berichte, Makros und VBA, weil Access sie in einem eigenen Speicher ablegt, den nur das Komprimieren mitnimmt. Ebenso fehlen ausgelassene Spalten, und ohne DAO auch die verknüpften Tabellen. Das Skript nennt alles einzeln, die Web-Seite warnt schon vorher.
+Nothing on the main route. Only on the fallback route forms, reports, macros and VBA are missing, because Access keeps them in its own storage that only compacting carries along. Skipped columns are missing as well, and without DAO the linked tables too. The script names everything individually; the web page warns beforehand.
 
-Schreibt ein Programm weiter ins Original, fehlen in der Kopie alle späteren Einträge.
+If a program keeps writing to the original, the copy misses all later entries.
 
-## Voraussetzungen
+## Requirements
 
-- Windows 10 oder 11. PowerShell 5.1 ist dort immer dabei.
-- Für `.mdb` reicht Windows selbst. Ohne Access nimmt das Skript Jet und DAO 3.6 von Windows und startet sich dafür selbst in 32 Bit neu.
-- Für `.accdb` braucht es Access oder die kostenlose „Microsoft Access Database Engine“.
-- Im Ordner der Datenbank (oder im Ordner aus `/ziel:`) muss man schreiben dürfen. Das prüft das Skript am Anfang, ebenso den freien Platz.
+- Windows 10 or 11. PowerShell 5.1 is always there.
+- For `.mdb` Windows itself is enough. Without Access the script uses Jet and DAO 3.6 of Windows and restarts itself in 32-bit for that.
+- For `.accdb` it needs Access or the free "Microsoft Access Database Engine".
+- You must be allowed to write in the database's folder (or the folder from `/target:`). The script checks that at the start, and the free space too.
 
-Ist das Kompilieren gesperrt, wie auf manchen Firmen-PCs, kopiert es ohne kompilierten Teil weiter. Das ist etwas langsamer, das Protokoll zeigt den Modus an.
+If compiling is blocked, as on some company PCs, it carries on without the compiled part. That is somewhat slower; the log shows the mode.
 
-## Bekannte Stolperstellen
+## Known pitfalls
 
-- Kommt die `.cmd` per Mail oder Download, warnt Windows beim ersten Start („Der Computer wurde durch Windows geschützt“). Dann „Weitere Informationen → Trotzdem ausführen“ klicken, oder vorher in den Datei-Eigenschaften „Zulassen“ anhaken.
-- Startet man das Skript über einen Netzwerkpfad (`\\server\…`), meldet `cmd` dass UNC-Pfade nicht unterstützt werden. Das ist harmlos, das Skript läuft trotzdem. Den freien Platz auf Netzwerkpfaden prüft es dann nicht.
-- Eine Sperrdatei (`.ldb`/`.laccdb`) bleibt nach einem Absturz oft liegen. Das Skript sagt, ob die Datei wirklich geöffnet ist, und fragt, ob es weitermachen soll. Ist sie geöffnet, ist die Kopie ein Schnappschuss.
-- Sonderzeichen wie `%`, `^` oder `&` im Kennwort kann `cmd` verändern. Dann das Kennwort in Anführungszeichen setzen oder ohne `/kennwort` starten, das Skript fragt bei Kennwortfehlern selbst nach. Ein `;` im Kennwort versteht DAO nicht, dann scheitert das Komprimieren und der Notfallweg übernimmt. Datenbanken mit Benutzerebenen-Sicherheit (Arbeitsgruppendatei `.mdw`) werden nicht unterstützt.
-- `scripts/test-script.ps1` prüft das Skript ohne Windows und Access (CRLF, Syntax, PowerShell-5.1-Verträglichkeit, Schalter und Dateikopf): `pwsh -NoProfile -File scripts/test-script.ps1`.
+- If the `.cmd` arrives by mail or download, Windows warns on first start ("Windows protected your PC"). Click "More info → Run anyway", or tick "Unblock" in the file properties beforehand.
+- If you start the script from a network path (`\\server\…`), `cmd` reports that UNC paths are not supported. That is harmless, the script still runs. It does not check free space on network paths then.
+- A lock file (`.ldb`/`.laccdb`) often stays after a crash. The script says whether the file is really open and asks whether to go on. If it is open, the copy is a snapshot.
+- Characters like `%`, `^` or `&` in the password can be altered by `cmd`. Put the password in double quotes or start without `/password`; the script asks itself on password errors. DAO does not understand a `;` in the password, so compacting fails and the fallback route takes over. Databases with user-level security (workgroup file `.mdw`) are not supported.
+- The script recognises the German texts of Access error messages (password, workgroup file, database format) next to the English ones, because German Windows engines return German messages.
+- `scripts/test-script.ps1` checks the script without Windows and Access (CRLF, syntax, PowerShell 5.1 compatibility, switches and file header): `powershell -NoProfile -File scripts/test-script.ps1`.
 
-## Aufbau
+## Structure
 
-`public/MDB_reparieren.cmd` ist ein Batch-PowerShell-Hybrid: Der Batch-Kopf (`<# : … #>`, für PowerShell ein Kommentar) startet PowerShell, die den Rest derselben Datei ausführt. Die Schleifen zum Kopieren und Prüfen sind eingebettetes C# (`Add-Type`), dafür ist kein Compiler nötig, den bringt .NET Framework mit. Die Datei muss CRLF-Zeilenenden behalten, `.gitattributes` sorgt dafür.
+`public/MDB_repair.cmd` is a batch/PowerShell hybrid: the batch head (`<# : … #>`, a comment for PowerShell) starts PowerShell, which runs the rest of the same file. The loops for copying and checking are embedded C# (`Add-Type`); no compiler needs to be installed, .NET Framework brings it. The file must keep CRLF line endings; `.gitattributes` takes care of that.
 
-Getestet mit einer Kopie einer `STOER2000.mdb` mit 26.884 Zeilen: Hauptweg mit DAO 16 (3 Sekunden) und mit DAO 3.6 in 32 Bit, Notfallweg mit absichtlich gesperrtem Komprimieren (rund 40 Sekunden), dazu die Testdatenbank mit Abfragen und Beziehung auf dem Notfallweg. Ältere Läufe: Netzwerkpfad und ohne Compiler.
+Tested with a copy of a `STOER2000.mdb` with 26,884 rows: main route with DAO 16 (3 seconds) and with DAO 3.6 in 32-bit, fallback route with compacting deliberately blocked (about 40 seconds), plus the test database with queries and a relationship on the fallback route. Older runs: network path and without compiler.
 
 ## Deployment
 
-`react-lib` ist ein privates Repo, GitHub Actions kann es daher nicht installieren. Deshalb wird die Seite lokal gebaut und der Ordner `site/` committet. `.github/workflows/pages.yml` lädt nur diesen Ordner zu GitHub Pages hoch. Vor jedem Commit, der die App ändert: `pnpm test` und `pnpm build`, dann `site/` mitcommitten.
+`react-lib` is a private repo, so GitHub Actions cannot install it. That is why the page is built locally and the folder `site/` is committed. `.github/workflows/pages.yml` only uploads that folder to GitHub Pages. Before every commit that changes the app: `pnpm test` and `pnpm build`, then commit `site/` too.

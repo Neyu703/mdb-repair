@@ -71,6 +71,6 @@ export function diagnose(data: Uint8Array | ArrayBuffer, options: CheckOptions):
 export function unreadableFindings(data: Uint8Array | ArrayBuffer, error: unknown): Finding[] {
   const header = headerFindings(toBytes(data));
   if (header.some(({ severity }) => severity === "error")) return sortFindings(header);
-  const reason = finding("header", "error", "Datenbank lässt sich nicht öffnen", describeError(errorText(error)));
+  const reason = finding("header", "error", "header.unreadable", { values: { described: describeError(errorText(error)) } });
   return sortFindings([...header, reason]);
 }

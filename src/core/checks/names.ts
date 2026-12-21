@@ -1,5 +1,5 @@
 import type { Finding, TableReport } from "../report";
-import { quoteList } from "../text";
+import { quotedList } from "../message";
 import { finding } from "./types";
 import type { Check, CheckContext, CheckOutput } from "./types";
 
@@ -25,27 +25,23 @@ function duplicates(names: readonly string[]): string[] {
   return [...repeated];
 }
 
-const FORBIDDEN_TEXT =
-  "Access erlaubt in Namen weder . ! [ ] ` noch Steuerzeichen, kein Leerzeichen am Anfang und höchstens 64 Zeichen. Solche Namen entstehen durch Import oder Beschädigung; auf dem Notfallweg kann das Neuanlegen daran scheitern.";
-const BRACKETS_TEXT = "Diese Namen enthalten Leer- oder Sonderzeichen oder sind reservierte Wörter. In SQL und VBA müssen sie in eckigen Klammern stehen, sonst melden Abfragen Syntaxfehler.";
+type Kind = "tables" | "columns";
 
-function nameFindings(names: string[], table: string | undefined, kind: string): Finding[] {
+function nameFindings(names: string[], table: string | undefined, kind: Kind): Finding[] {
   const where = table === undefined ? {} : { table };
   const forbidden = names.filter(isForbidden);
   const bracketed = names.filter((name) => !isForbidden(name) && needsBrackets(name));
   return [
-    ...(forbidden.length > 0 ? [finding("names", "warning", `Unzulässige ${kind}`, `${quoteList(forbidden)}: ${FORBIDDEN_TEXT}`, where)] : []),
-    ...(bracketed.length > 0 ? [finding("names", "info", `${kind} brauchen Klammern`, `${quoteList(bracketed)}: ${BRACKETS_TEXT}`, where)] : []),
+    ...(forbidden.length > 0 ? [finding("names", "warning", `names.forbidden.${kind}`, { values: { names: quotedList(forbidden) }, ...where })] : []),
+    ...(bracketed.length > 0 ? [finding("names", "info", `names.brackets.${kind}`, { values: { names: quotedList(bracketed) }, ...where })] : []),
   ];
 }
 
 function columnFindings({ name, columns }: TableReport): Finding[] {
   const doubled = duplicates(columns);
   return [
-    ...(doubled.length > 0
-      ? [finding("names", "error", "Spaltenname doppelt", `${quoteList(doubled)} kommt mehrfach vor (Groß- und Kleinschreibung zählt in Access nicht). Das ist in Access unmöglich, die Tabellendefinition ist beschädigt.`, { table: name })]
-      : []),
-    ...nameFindings(columns, name, "Spaltennamen"),
+    ...(doubled.length > 0 ? [finding("names", "error", "names.duplicateColumn", { values: { names: quotedList(doubled) }, table: name })] : []),
+    ...nameFindings(columns, name, "columns"),
   ];
 }
 
@@ -55,9 +51,9 @@ function run({ tables }: CheckContext): CheckOutput {
   return {
     findings: [
       ...(doubled.length > 0
-        ? [finding("names", "error", "Tabellenname doppelt", `${quoteList(doubled)} kommt mehrfach vor (Groß- und Kleinschreibung zählt in Access nicht). Das ist in Access unmöglich, das Objektverzeichnis ist beschädigt.`)]
+        ? [finding("names", "error", "names.duplicateTable", { values: { names: quotedList(doubled) } })]
         : []),
-      ...nameFindings(tableNames, undefined, "Tabellennamen"),
+      ...nameFindings(tableNames, undefined, "tables"),
       ...tables.flatMap(columnFindings),
     ],
   };

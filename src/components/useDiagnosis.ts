@@ -1,12 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { message } from "../core/message";
 import { validateFile } from "../core/validateFile";
 import type { CheckOptions, WorkerRequest, WorkerResult } from "../core/report";
 import { cleared, failed, selectScan, started, succeeded } from "../store/diagnosis";
 import type { AppDispatch, FileInfo, ScanState } from "../store/diagnosis";
 import { selectOptions } from "../store/options";
 
-export const WORKER_FAILED = "Die Prüfung im Browser ließ sich nicht starten. Lade die Seite neu oder nimm direkt das Windows-Skript.";
+export const WORKER_FAILED = message("diagnosis.workerFailed");
 
 export function createDiagnosisWorker(): Worker {
   return new Worker(new URL("../core/diagnosis.worker.ts", import.meta.url), { type: "module" });

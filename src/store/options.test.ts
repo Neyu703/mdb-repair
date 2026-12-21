@@ -17,15 +17,15 @@ import {
 const quick = { header: true, tables: true, columns: false, keys: false, values: false, objects: true, names: true, incident: true };
 const failing = {
   getItem: (): string => {
-    throw new Error("gesperrt");
+    throw new Error("blocked");
   },
   setItem: (): void => {
-    throw new Error("voll");
+    throw new Error("full");
   },
 };
 
-describe("options-Slice", () => {
-  it("schaltet Prüfungen, Voreinstellungen und Zeilenlimit", () => {
+describe("options slice", () => {
+  it("switches checks, presets and the row limit", () => {
     const store = createAppStore();
     store.dispatch(checkToggled({ check: "names", enabled: false }));
     expect(selectOptions(store.getState()).enabled.names).toBe(false);
@@ -42,7 +42,7 @@ describe("options-Slice", () => {
 });
 
 describe("presetOf", () => {
-  it("erkennt Schnell, Gründlich und eigene Auswahl", () => {
+  it("recognises quick, thorough and a custom selection", () => {
     expect(presetOf(DEFAULT_OPTIONS)).toBe("thorough");
     expect(presetOf({ ...DEFAULT_OPTIONS, enabled: quick })).toBe("quick");
     expect(presetOf({ ...DEFAULT_OPTIONS, enabled: { ...quick, header: false } })).toBeNull();
@@ -50,7 +50,7 @@ describe("presetOf", () => {
 });
 
 describe("sameOptions", () => {
-  it("vergleicht Schalter und Zeilenlimit", () => {
+  it("compares switches and the row limit", () => {
     expect(sameOptions(DEFAULT_OPTIONS, { ...DEFAULT_OPTIONS, enabled: { ...DEFAULT_OPTIONS.enabled } })).toBe(true);
     expect(sameOptions(DEFAULT_OPTIONS, { ...DEFAULT_OPTIONS, rowLimit: 1000 })).toBe(false);
     expect(sameOptions(DEFAULT_OPTIONS, { ...DEFAULT_OPTIONS, enabled: quick })).toBe(false);
@@ -58,22 +58,22 @@ describe("sameOptions", () => {
 });
 
 describe("parseOptions", () => {
-  it("nimmt ohne oder mit kaputtem Eintrag die Standardoptionen", () => {
+  it("takes the default options without an entry or with a broken one", () => {
     expect(parseOptions(null)).toEqual(DEFAULT_OPTIONS);
-    expect(parseOptions("{kaputt")).toEqual(DEFAULT_OPTIONS);
+    expect(parseOptions("{broken")).toEqual(DEFAULT_OPTIONS);
     expect(parseOptions("42")).toEqual(DEFAULT_OPTIONS);
-    expect(parseOptions('{"enabled":"ja","rowLimit":"viel"}')).toEqual(DEFAULT_OPTIONS);
+    expect(parseOptions('{"enabled":"yes","rowLimit":"lots"}')).toEqual(DEFAULT_OPTIONS);
   });
 
-  it("übernimmt gültige Werte und ersetzt unbekannte oder falsche", () => {
-    const raw = JSON.stringify({ enabled: { values: false, keys: "nein", unbekannt: true }, rowLimit: 100_000, extra: 1 });
+  it("takes valid values and replaces unknown or wrong ones", () => {
+    const raw = JSON.stringify({ enabled: { values: false, keys: "no", unknown: true }, rowLimit: 100_000, extra: 1 });
     expect(parseOptions(raw)).toEqual({ enabled: { ...DEFAULT_OPTIONS.enabled, values: false }, rowLimit: 100_000 });
     expect(parseOptions(JSON.stringify({ rowLimit: 500 })).rowLimit).toBe(0);
   });
 });
 
-describe("readOptions und writeOptions", () => {
-  it("lesen und schreiben den Eintrag", () => {
+describe("readOptions and writeOptions", () => {
+  it("read and write the entry", () => {
     const items: Record<string, string> = {};
     const storage = { getItem: (key: string) => items[key] ?? null, setItem: (key: string, value: string) => void (items[key] = value) };
     writeOptions(storage, { ...DEFAULT_OPTIONS, rowLimit: 1000 });
@@ -81,7 +81,7 @@ describe("readOptions und writeOptions", () => {
     expect(readOptions(storage).rowLimit).toBe(1000);
   });
 
-  it("überstehen einen gesperrten Speicher", () => {
+  it("survive blocked storage", () => {
     expect(readOptions(failing)).toEqual(DEFAULT_OPTIONS);
     expect(() => writeOptions(failing, DEFAULT_OPTIONS)).not.toThrow();
   });

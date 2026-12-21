@@ -32,6 +32,11 @@
     }
 }
 
+// The language switch sits above the title, aligned with the end of the line
+.topline {
+    align-self: flex-end;
+}
+
 // The real Access error as a log line: what the visitor has just seen
 .message {
     display: flex;

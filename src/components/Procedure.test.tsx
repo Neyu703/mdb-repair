@@ -4,11 +4,11 @@ import { describe, expect, it } from "vitest";
 import { Procedure } from "./Procedure";
 
 describe("Procedure", () => {
-  it("zeigt Protokollvorschau und zwei zugeklappte Abschnitte", () => {
+  it("shows the protocol preview and two collapsed sections", () => {
     render(<Procedure />);
-    expect(screen.getByRole("region", { name: "So läuft die Reparatur ab" })).toBeInTheDocument();
-    expect(screen.getByText("So sieht ein Lauf aus")).toBeInTheDocument();
-    expect(screen.getByText("Was das Skript genau macht").closest("details")).not.toHaveAttribute("open");
-    expect(screen.getByText("Was verloren gehen kann").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByRole("region", { name: "How the repair works" })).toBeInTheDocument();
+    expect(screen.getByText("What a run looks like")).toBeInTheDocument();
+    expect(screen.getByText("What the script does exactly").closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByText("What can be lost").closest("details")).not.toHaveAttribute("open");
   });
 });

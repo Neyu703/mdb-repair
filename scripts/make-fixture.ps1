@@ -28,4 +28,4 @@ $statements = @(
 )
 foreach ($statement in $statements) { $connection.Execute($statement) | Out-Null }
 $connection.Close()
-Write-Output "angelegt: $target ($((Get-Item $target).Length) Bytes)"
+Write-Output "created: $target ($((Get-Item $target).Length) bytes)"

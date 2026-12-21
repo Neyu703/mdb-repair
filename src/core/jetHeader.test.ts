@@ -8,19 +8,19 @@ import { pageSizeOf, rc4, readJetHeader } from "./jetHeader";
 const ascii = (text: string): Uint8Array => Uint8Array.from([...text].map((char) => char.charCodeAt(0)));
 
 describe("rc4", () => {
-  it("entspricht dem bekannten Testvektor", () => {
+  it("matches the known test vector", () => {
     const result = rc4([...ascii("Key")], ascii("Plaintext"));
     expect(Buffer.from(result).toString("hex")).toBe("bbf316e8d940af0ad3");
   });
 
-  it("stellt den Klartext beim zweiten Durchlauf wieder her", () => {
+  it("restores the plaintext on the second pass", () => {
     const data = ascii("Standard Jet DB");
     expect(rc4([1, 2, 3], rc4([1, 2, 3], data))).toEqual(data);
   });
 });
 
 describe("pageSizeOf", () => {
-  it("kennt 2 KB für Jet 3 und 4 KB für alle späteren Versionen", () => {
+  it("knows 2 KB for Jet 3 and 4 KB for all later versions", () => {
     expect(pageSizeOf(0)).toBe(2048);
     expect(pageSizeOf(1)).toBe(4096);
     expect(pageSizeOf(5)).toBe(4096);
@@ -35,7 +35,7 @@ describe("readJetHeader", () => {
     vi.unstubAllGlobals();
   });
 
-  it("liest Format, Erstelldatum und fehlendes Kennwort der Beispieldatenbank", () => {
+  it("reads format, creation date and missing password of the sample database", () => {
     expect(readJetHeader(sampleBytes())).toEqual({
       kind: "access",
       engine: "jet",
@@ -46,7 +46,7 @@ describe("readJetHeader", () => {
     });
   });
 
-  it("erkennt ein Kennwort genauso wie mdb-reader", () => {
+  it("recognises a password the same way as mdb-reader", () => {
     const bytes = withPassword(sampleBytes(), "geheim");
     const reader = new MDBReader(Buffer.from(bytes) as ConstructorParameters<typeof MDBReader>[0]);
     expect(reader.getPassword()).toBe("geheim");
@@ -54,12 +54,12 @@ describe("readJetHeader", () => {
     expect(header.kind === "access" && header.protection?.passwordSet).toBe(true);
   });
 
-  it("meldet eine leere Datei", () => {
+  it("reports an empty file", () => {
     expect(readJetHeader(new Uint8Array(0))).toEqual({ kind: "empty" });
   });
 
-  it("erkennt fremde Dateien an Seitentyp, Kennung und Länge", () => {
-    expect(readJetHeader(ascii("keine Datenbank, nur Text mit etwas Länge"))).toEqual({ kind: "foreign" });
+  it("recognises foreign files by page type, signature and length", () => {
+    expect(readJetHeader(ascii("not a database, only text with some length"))).toEqual({ kind: "foreign" });
     const wrongPageType = makeHeader();
     wrongPageType[0] = 1;
     expect(readJetHeader(wrongPageType)).toEqual({ kind: "foreign" });
@@ -67,7 +67,7 @@ describe("readJetHeader", () => {
     expect(readJetHeader(new Uint8Array(10))).toEqual({ kind: "foreign" });
   });
 
-  it("liest Jet 3 ohne Erstelldatum und mit unverschleiertem Kennwort", () => {
+  it("reads Jet 3 without creation date and with an unscrambled password", () => {
     const header = readJetHeader(makeHeader({ version: 0, size: 2048, password: "abc" }));
     expect(header).toEqual({
       kind: "access",
@@ -80,24 +80,24 @@ describe("readJetHeader", () => {
     expect(readJetHeader(makeHeader({ version: 0, size: 2048 }))).toMatchObject({ protection: { passwordSet: false } });
   });
 
-  it("erkennt ACE mit Verschlüsselung", () => {
+  it("recognises ACE with encryption", () => {
     const header = readJetHeader(makeHeader({ signature: "Standard ACE DB", version: 5, encodingKey: [1, 2, 3, 4] }));
     expect(header).toMatchObject({ engine: "ace", format: "ACE 16 (Access 2016)", protection: { encoded: true, passwordSet: false } });
   });
 
-  it("liest Jet 4 mit Kennwort aus einem synthetischen Kopf", () => {
+  it("reads Jet 4 with a password from a synthetic header", () => {
     expect(readJetHeader(makeHeader({ password: "x" }))).toMatchObject({ protection: { passwordSet: true } });
   });
 
-  it("gibt bei einem unlesbaren Erstelldatum null zurück", () => {
+  it("returns null for an unreadable creation date", () => {
     expect(readJetHeader(makeHeader({ creationDays: Number.NaN }))).toMatchObject({ protection: { creationDate: null } });
   });
 
-  it("lässt Seitengröße und Schutz bei unbekannter Version offen", () => {
+  it("leaves page size and protection open for an unknown version", () => {
     expect(readJetHeader(makeHeader({ version: 9 }))).toEqual({ kind: "access", engine: "jet", version: 9, format: null, pageSize: null, protection: null });
   });
 
-  it("liest den Schutz nicht, wenn die erste Seite unvollständig ist", () => {
+  it("does not read the protection when the first page is incomplete", () => {
     expect(readJetHeader(makeHeader({ size: 1000 }))).toMatchObject({ pageSize: 4096, protection: null });
   });
 });

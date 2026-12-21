@@ -1,9 +1,8 @@
-export function validateFile(file: Pick<File, "name" | "size">): string | null {
-  if (!/\.(mdb|accdb)$/i.test(file.name)) {
-    return "Wähle eine Access-Datei mit der Endung .mdb oder .accdb.";
-  }
-  if (file.size === 0) {
-    return "Die Datei ist leer. Wähle eine andere Datei oder eine Sicherungskopie.";
-  }
+import { message } from "./message";
+import type { Message } from "./message";
+
+export function validateFile(file: Pick<File, "name" | "size">): Message | null {
+  if (!/\.(mdb|accdb)$/i.test(file.name)) return message("validate.extension");
+  if (file.size === 0) return message("validate.empty");
   return null;
 }

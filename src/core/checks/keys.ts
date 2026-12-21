@@ -1,6 +1,6 @@
 import type { Column, Value } from "mdb-reader";
 import type { Finding } from "../report";
-import { formatNumber, plural } from "../text";
+import { message } from "../message";
 import { finding } from "./types";
 import type { Check, TableScan } from "./types";
 
@@ -42,14 +42,12 @@ export function keyStats(values: readonly Value[]): KeyStats {
 }
 
 function duplicateFinding(table: string, column: string, kind: KeyKind, { duplicates, samples }: KeyStats): Finding {
-  const where = `${plural(duplicates, "Zeile wiederholt", "Zeilen wiederholen")} einen schon vorhandenen Wert, zum Beispiel ${samples.join(", ")}.`;
-  return kind === "auto"
-    ? finding("keys", "error", "AutoWert doppelt", `${where} Ein AutoWert muss eindeutig sein; doppelte Werte sind ein typischer Grund für kaputte Indizes, und der Primärschlüssel lässt sich so nicht neu anlegen. Die doppelten Zeilen in Access suchen und bereinigen.`, { table, column })
-    : finding("keys", "warning", "ID doppelt", `${where} Ist die Spalte der Primärschlüssel, scheitert sein Index daran. Die doppelten Zeilen in Access prüfen.`, { table, column });
+  const repeated = message("keys.repeatedRows", { count: duplicates, samples: samples.join(", ") });
+  return finding("keys", kind === "auto" ? "error" : "warning", kind === "auto" ? "keys.autoDuplicate" : "keys.idDuplicate", { values: { repeated }, table, column });
 }
 
 function nullFinding(table: string, column: string, nulls: number): Finding {
-  return finding("keys", "warning", "Leere Schlüsselwerte", `${formatNumber(nulls)}-mal ist der Schlüssel leer. Ein Primärschlüssel darf nicht leer sein, solche Zeilen lassen sich in Access kaum auswählen.`, { table, column });
+  return finding("keys", "warning", "keys.empty", { values: { count: nulls }, table, column });
 }
 
 function columnFindings(scan: TableScan, column: Column): Finding[] {

@@ -1,96 +1,99 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { message } from "../core/message";
 import type { Diagnosis, LostObjects } from "../core/report";
 import { diagnosis, facts, fileInfo, finding, nothingLost, options, table } from "./__fixtures__/diagnosis";
-import { KEEPS_EVERYTHING, Report } from "./Report";
+import { Report } from "./Report";
+
+const KEEPS_EVERYTHING = /Everything is kept: tables, indexes, field properties, queries, relationships, forms, reports, macros and VBA\./;
 
 const renderReport = (report: Diagnosis) => render(<Report file={fileInfo()} options={options()} report={report} />);
 
 describe("Report", () => {
-  it("zeigt eine lesbare Datenbank ohne Verluste", () => {
+  it("shows a readable database without losses", () => {
     renderReport(diagnosis());
-    expect(screen.getByText("Rettbar")).toBeInTheDocument();
-    expect(screen.getByText(/Die Prüfung fand keine Fehler/)).toBeInTheDocument();
-    expect(within(screen.getByLabelText("Dateikopf")).getByText("Jet 4 (Access 2000–2003)")).toBeInTheDocument();
+    expect(screen.getByText("Rescuable")).toBeInTheDocument();
+    expect(screen.getByText(/The check found no errors/)).toBeInTheDocument();
+    expect(within(screen.getByLabelText("File header")).getByText("Jet 4 (Access 2000–2003)")).toBeInTheDocument();
     expect(screen.getByText(KEEPS_EVERYTHING)).toBeInTheDocument();
-    expect(screen.getByText(/Die Datei enthält keine Abfragen, Formulare, Berichte, Makros, VBA-Module oder Beziehungen/)).toBeInTheDocument();
-    expect(screen.queryByText("Notfallweg")).not.toBeInTheDocument();
-    expect(screen.getByText(/Tabelle STOERUNG erkannt: Meldet Access/)).toBeInTheDocument();
-    expect(screen.getByText("So reparierst du die Datei")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Zum Bereich „Reparieren“" })).toHaveAttribute("href", "#repair");
-    expect(screen.queryByRole("link", { name: "Reparaturskript herunterladen" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Befunde" })).toBeInTheDocument();
-    expect(screen.getByText(/„2 = nur prüfen“ zusätzlich Indizes/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "1 Tabelle" })).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Bericht exportieren" })).toBeInTheDocument();
+    expect(screen.getByText(/The file contains no queries, forms, reports, macros, VBA modules or relationships/)).toBeInTheDocument();
+    expect(screen.queryByText("Fallback route")).not.toBeInTheDocument();
+    expect(screen.getByText(/Table STOERUNG detected: if Access reports/)).toBeInTheDocument();
+    expect(screen.getByText("How to repair the file")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to the \"Repair\" section" })).toHaveAttribute("href", "#repair");
+    expect(screen.queryByRole("link", { name: "Download repair script" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Findings" })).toBeInTheDocument();
+    expect(screen.getByText(/"2 = check only" additionally checks indexes/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1 table" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Export report" })).toBeInTheDocument();
   });
 
-  it("urteilt ohne Tabellenprüfung nicht über die Rettbarkeit", () => {
+  it("gives no verdict on rescuability without the table check", () => {
     renderReport(diagnosis({ verdict: "unchecked", checks: ["names"] }));
-    expect(screen.getByText("Nicht geprüft")).toBeInTheDocument();
-    expect(screen.queryByText("Rettbar")).not.toBeInTheDocument();
-    expect(screen.getByText(/Die Tabellenprüfung einschalten und erneut prüfen/)).toBeInTheDocument();
+    expect(screen.getByText("Not checked")).toBeInTheDocument();
+    expect(screen.queryByText("Rescuable")).not.toBeInTheDocument();
+    expect(screen.getByText(/Turn on the table check and check again/)).toBeInTheDocument();
   });
 
-  it("zeigt eine beschädigte Datei", () => {
+  it("shows a damaged file", () => {
     renderReport(diagnosis({ verdict: "damaged", findings: [finding({ severity: "error" })] }));
-    expect(screen.getByText("Beschädigt")).toBeInTheDocument();
-    expect(screen.getByText(/Vorher eine Sicherungskopie suchen/)).toBeInTheDocument();
+    expect(screen.getByText("Damaged")).toBeInTheDocument();
+    expect(screen.getByText(/Look for a backup copy first/)).toBeInTheDocument();
   });
 
-  it("zählt den Inhalt auf und nennt, was nur der Notfallweg verliert", () => {
+  it("lists the contents and names what only the fallback route loses", () => {
     const lost: LostObjects = { queries: 2, forms: 1, reports: 3, macros: 1, modules: 2, relationships: 1 };
     renderReport(diagnosis({ lost }));
-    expect(screen.getByText("In der Datei: 2 Abfragen, 1 Formular, 3 Berichte, 1 Makro, 2 VBA-Module, 1 Beziehung.")).toBeInTheDocument();
-    expect(screen.getByText("Notfallweg")).toBeInTheDocument();
-    expect(screen.getByText(/Dann fehlen: 1 Formular, 3 Berichte, 1 Makro, 2 VBA-Module\./)).toBeInTheDocument();
+    expect(screen.getByText("In the file: 2 queries, 1 form, 3 reports, 1 macro, 2 VBA modules, 1 relationship.")).toBeInTheDocument();
+    expect(screen.getByText("Fallback route")).toBeInTheDocument();
+    expect(screen.getByText(/These would then be missing: 1 form, 3 reports, 1 macro, 2 VBA modules\./)).toBeInTheDocument();
   });
 
-  it("zeigt keinen Notfallweg, wenn nur Abfragen und Beziehungen vorhanden sind", () => {
+  it("shows no fallback route when only queries and relationships exist", () => {
     renderReport(diagnosis({ lost: { ...nothingLost, queries: 1, relationships: 2 } }));
-    expect(screen.getByText("In der Datei: 1 Abfrage, 2 Beziehungen.")).toBeInTheDocument();
-    expect(screen.queryByText("Notfallweg")).not.toBeInTheDocument();
+    expect(screen.getByText("In the file: 1 query, 2 relationships.")).toBeInTheDocument();
+    expect(screen.queryByText("Fallback route")).not.toBeInTheDocument();
   });
 
-  it("meldet ein nicht lesbares Objektverzeichnis", () => {
+  it("reports an unreadable object catalog", () => {
     renderReport(diagnosis({ lost: null }));
-    expect(screen.getByText(/Das Objektverzeichnis ist nicht lesbar/)).toBeInTheDocument();
-    expect(screen.queryByText("Notfallweg")).not.toBeInTheDocument();
+    expect(screen.getByText(/The object catalog is not readable/)).toBeInTheDocument();
+    expect(screen.queryByText("Fallback route")).not.toBeInTheDocument();
   });
 
-  it("sagt ohne Objektprüfung nichts über das Objektverzeichnis", () => {
+  it("says nothing about the object catalog without the object check", () => {
     renderReport(diagnosis({ lost: null, checks: ["header", "tables"] }));
     expect(screen.getByText(KEEPS_EVERYTHING)).toBeInTheDocument();
-    expect(screen.queryByText(/Objektverzeichnis/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Nicht geprüft: Spalten, Schlüssel, Werte, Objekte, Namen, Störungsprogramm\./)).toBeInTheDocument();
+    expect(screen.queryByText(/object catalog/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Not checked: Columns, Keys, Values, Objects, Names, Incident program\./)).toBeInTheDocument();
   });
 
-  it("weist auf STOERUNG ohne Spalte ID hin", () => {
+  it("points out STOERUNG without a column ID", () => {
     renderReport(diagnosis({ incidentTable: "without-id" }));
-    expect(screen.getByText(/Tabelle STOERUNG erkannt, aber ohne Spalte ID/)).toBeInTheDocument();
+    expect(screen.getByText(/Table STOERUNG detected, but without a column ID/)).toBeInTheDocument();
   });
 
-  it("überlässt den STOERUNG-Hinweis dem Befund der Prüfung und schweigt ohne die Prüfung", () => {
-    const { unmount } = renderReport(diagnosis({ findings: [finding({ check: "incident", severity: "info", title: "Index Id fehlt vermutlich" })] }));
-    expect(screen.queryByText(/Tabelle STOERUNG erkannt/)).not.toBeInTheDocument();
-    expect(screen.getByText("Index Id fehlt vermutlich")).toBeInTheDocument();
+  it("leaves the STOERUNG note to the finding of the check and is silent without the check", () => {
+    const { unmount } = renderReport(diagnosis({ findings: [finding({ check: "incident", severity: "info", title: message("incident.noId.title"), detail: message("incident.noId.detail") })] }));
+    expect(screen.queryByText(/Table STOERUNG detected/)).not.toBeInTheDocument();
+    expect(screen.getByText("STOERUNG without column ID")).toBeInTheDocument();
     unmount();
 
     renderReport(diagnosis({ checks: ["header", "tables"] }));
-    expect(screen.queryByText(/Tabelle STOERUNG erkannt/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Table STOERUNG detected/)).not.toBeInTheDocument();
   });
 
-  it("zeigt ohne STOERUNG keinen Hinweis und ohne Tabellen keinen nächsten Schritt", () => {
+  it("shows no note without STOERUNG and no next step without tables", () => {
     renderReport(diagnosis({ incidentTable: "absent", tables: [], file: facts() }));
     expect(screen.queryByText(/STOERUNG/)).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "0 Tabellen" })).toBeInTheDocument();
-    expect(screen.queryByText("So reparierst du die Datei")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "0 tables" })).toBeInTheDocument();
+    expect(screen.queryByText("How to repair the file")).not.toBeInTheDocument();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("zeigt Befunde einer Tabelle direkt bei der Tabelle", () => {
+  it("shows findings of a table right at the table", () => {
     renderReport(diagnosis({ tables: [table()], findings: [finding({ table: "STOERUNG", column: "MELDUNG" })] }));
-    expect(screen.getByRole("list", { name: "Befunde zu STOERUNG" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Findings for STOERUNG" })).toBeInTheDocument();
   });
 });

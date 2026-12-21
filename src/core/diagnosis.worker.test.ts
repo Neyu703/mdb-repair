@@ -20,36 +20,36 @@ vi.mock("./browserGlobals", async () => {
 const { UNREADABLE, handleFile } = await import("./diagnosis.worker");
 
 const sample = (): Blob => new Blob([readFileSync(new URL("./__fixtures__/sample.mdb", import.meta.url))]);
-const notAccess = [{ check: "header", severity: "error", title: "Keine Access-Datei" }];
+const notAccess = [{ check: "header", severity: "error", title: { key: "header.foreign.title" } }];
 
 describe("handleFile", () => {
-  it("liefert die Diagnose einer lesbaren Datenbank mit allen Prüfungen", async () => {
+  it("delivers the diagnosis of a readable database with all checks", async () => {
     const result = await handleFile(sample());
     expect("report" in result && result.report.verdict).toBe("rescuable");
     expect("report" in result && result.report.checks).toEqual([...CHECK_IDS]);
   });
 
-  it("beachtet die übergebenen Optionen", async () => {
+  it("respects the given options", async () => {
     const enabled = Object.fromEntries(CHECK_IDS.map((id) => [id, id === "tables"])) as Record<CheckId, boolean>;
     const result = await handleFile(sample(), { enabled, rowLimit: 0 });
     expect("report" in result && result.report.checks).toEqual(["tables"]);
   });
 
-  it("meldet eine Datei, die keine Access-Datenbank ist, samt Kopfbefund", async () => {
-    const result = await handleFile(new Blob(["keine Datenbank"]));
+  it("reports a file that is not an Access database, with the header finding", async () => {
+    const result = await handleFile(new Blob(["not a database"]));
     expect(result).toMatchObject({ error: UNREADABLE, findings: notAccess });
   });
 
-  it("meldet eine Datei, deren Inhalt sich nicht laden lässt", async () => {
-    const broken = { arrayBuffer: () => Promise.reject(new Error("weg")) } as unknown as Blob;
+  it("reports a file whose content cannot be loaded", async () => {
+    const broken = { arrayBuffer: () => Promise.reject(new Error("gone")) } as unknown as Blob;
     expect(await handleFile(broken)).toEqual({ error: UNREADABLE, findings: [] });
   });
 });
 
 describe("onmessage", () => {
-  it("schickt das Ergebnis einer Nachricht an die Seite zurück", async () => {
+  it("sends the result of a message back to the page", async () => {
     const onmessage = self.onmessage as unknown as (event: MessageEvent<WorkerRequest>) => Promise<void>;
-    await onmessage({ data: { file: new Blob(["keine Datenbank"]), options: DEFAULT_OPTIONS } } as MessageEvent<WorkerRequest>);
+    await onmessage({ data: { file: new Blob(["not a database"]), options: DEFAULT_OPTIONS } } as MessageEvent<WorkerRequest>);
     expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ error: UNREADABLE, findings: [expect.objectContaining(notAccess[0])] }));
   });
 });

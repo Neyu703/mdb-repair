@@ -7,7 +7,7 @@ afterEach(() => {
 });
 
 describe("browserGlobals", () => {
-  it("stellt Buffer und process als Globals bereit", async () => {
+  it("provides Buffer and process as globals", async () => {
     // Stub first so unstubAllGlobals restores Node's own globals right afterwards
     vi.stubGlobal("Buffer", undefined);
     vi.stubGlobal("process", globalThis.process);

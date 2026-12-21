@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import { useTranslation } from "react-i18next";
 import { useDispatch, useSelector } from "react-redux";
 import { Segmented, Select } from "@neyu703/react-lib";
 import { CHECK_IDS, CHECK_INFO } from "../core/report";
@@ -6,29 +7,19 @@ import type { CheckId } from "../core/report";
 import { ROW_LIMITS, checkToggled, presetApplied, presetOf, rowLimitChanged, selectOptions } from "../store/options";
 import type { Preset } from "../store/options";
 import type { AppDispatch } from "../store/diagnosis";
-import { number } from "./format";
+import { checkDescription, checkLabel, number } from "./format";
 import { Toggle } from "./Toggle";
 import styles from "./OptionsPanel.module.scss";
 
-export const DEEP_NOTE = "gründlich, dauert bei großen Dateien länger";
+const PRESETS: Preset[] = ["quick", "thorough"];
 
-const PRESETS: [Preset, string, string][] = [
-  ["quick", "Schnell", "Nur die schnellen Prüfungen"],
-  ["thorough", "Gründlich", "Alle Prüfungen"],
-];
-
-const ROW_LIMIT_OPTIONS = ROW_LIMITS.map((limit): [string, string] => [
-  String(limit),
-  limit === 0 ? "Alle Zeilen" : `${number(limit)} Zeilen je Tabelle`,
-]);
-
-function describeCheck(check: CheckId): string {
-  const { description, deep } = CHECK_INFO[check];
-  return deep ? `${description} · ${DEEP_NOTE}` : description;
+function describeCheck(check: CheckId, deepNote: string): string {
+  return CHECK_INFO[check].deep ? `${checkDescription(check)} · ${deepNote}` : checkDescription(check);
 }
 
 /** Collapsed by default: most people scan with the stored or default options. */
 export function OptionsPanel(): JSX.Element {
+  const { t } = useTranslation();
   const options = useSelector(selectOptions);
   const dispatch = useDispatch<AppDispatch>();
   const active = CHECK_IDS.filter((id) => options.enabled[id]).length;
@@ -36,15 +27,15 @@ export function OptionsPanel(): JSX.Element {
   return (
     <details className={styles.options}>
       <summary className={styles.summary}>
-        <span className={styles.title}>Prüfoptionen</span>
-        <span className={styles.count}>{`${active} von ${CHECK_IDS.length} Prüfungen`}</span>
+        <span className={styles.title}>{t("options.title")}</span>
+        <span className={styles.count}>{t("options.count", { active, total: CHECK_IDS.length })}</span>
       </summary>
       <div className={styles.body}>
         <Segmented
           id="options-preset"
-          label="Voreinstellung"
+          label={t("options.preset")}
           value={presetOf(options) ?? ""}
-          options={PRESETS}
+          options={PRESETS.map((preset): [string, string, string] => [preset, t(`options.presets.${preset}.label`), t(`options.presets.${preset}.hint`)])}
           onPick={(preset) => dispatch(presetApplied(preset as Preset))}
         />
         <ul className={styles.checks}>
@@ -52,8 +43,8 @@ export function OptionsPanel(): JSX.Element {
             <li key={check}>
               <Toggle
                 id={`check-${check}`}
-                label={CHECK_INFO[check].label}
-                description={describeCheck(check)}
+                label={checkLabel(check)}
+                description={describeCheck(check, t("options.deepNote"))}
                 checked={options.enabled[check]}
                 onChange={(enabled) => dispatch(checkToggled({ check, enabled }))}
               />
@@ -61,16 +52,16 @@ export function OptionsPanel(): JSX.Element {
           ))}
         </ul>
         <div className={styles.rowLimit}>
-          <span aria-hidden="true">Werte prüfen in</span>
+          <span aria-hidden="true">{t("options.valuesIn")}</span>
           <Select
             id="options-row-limit"
-            label="Zeilen je Tabelle"
+            label={t("options.rowLimit")}
             value={String(options.rowLimit)}
-            options={ROW_LIMIT_OPTIONS}
+            options={ROW_LIMITS.map((limit): [string, string] => [String(limit), limit === 0 ? t("options.allRows") : t("options.rowsPerTable", { count: number(limit) })])}
             onChange={(value) => dispatch(rowLimitChanged(Number(value)))}
           />
         </div>
-        <p className={styles.note}>Weniger Zeilen machen die gründlichen Prüfungen bei großen Dateien schneller, finden dann aber nicht alles.</p>
+        <p className={styles.note}>{t("options.note")}</p>
       </div>
     </details>
   );

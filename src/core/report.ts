@@ -1,4 +1,5 @@
 // Diagnosis result types and helpers without the database reader, so the UI bundle stays free of it.
+import type { Message } from "./message";
 
 export type TableReport = {
   name: string;
@@ -8,7 +9,7 @@ export type TableReport = {
   /** Rows that could actually be read; differs from headerRows when data pages are damaged. */
   readRows: number;
   /** Why the table could not be read completely, null when it could. */
-  error: string | null;
+  error: Message | null;
 };
 
 /** Objects the repair script cannot carry over on the rebuild path. */
@@ -33,14 +34,14 @@ export type Severity = "error" | "warning" | "info";
 export const CHECK_IDS = ["header", "tables", "columns", "keys", "values", "objects", "names", "incident"] as const;
 export type CheckId = (typeof CHECK_IDS)[number];
 
-/** One problem or fact a check found. Texts are German and shown as they are. */
+/** One problem or fact a check found. Titles and details are messages; the UI renders them in the chosen language. */
 export type Finding = {
   check: CheckId;
   severity: Severity;
-  /** Short headline, e.g. "Datei ist abgeschnitten". */
-  title: string;
+  /** Short headline, e.g. "File is truncated". */
+  title: Message;
   /** Full sentence(s): what it means and what to do. */
-  detail: string;
+  detail: Message;
   table?: string;
   column?: string;
 };
@@ -70,16 +71,16 @@ export const DEFAULT_OPTIONS: CheckOptions = {
   rowLimit: 0,
 };
 
-/** Shown in the options panel; deep checks read every value and take longer on big files. */
-export const CHECK_INFO: Record<CheckId, { label: string; description: string; deep: boolean }> = {
-  header: { label: "Dateikopf", description: "Format, Seitengröße, abgeschnittene Datei, 2-GB-Grenze, Kennwort", deep: false },
-  tables: { label: "Tabellen", description: "Jede Zeile jeder Tabelle lesen und mit dem Tabellenkopf vergleichen", deep: false },
-  columns: { label: "Spalten", description: "Bei Lesefehlern die kaputte Spalte eingrenzen, unbekannte Spaltentypen", deep: true },
-  keys: { label: "Schlüssel", description: "Doppelte oder leere Werte in AutoWert- und ID-Spalten", deep: true },
-  values: { label: "Werte", description: "Unmögliche Datumswerte und Zeichensalat in Textspalten", deep: true },
-  objects: { label: "Objekte", description: "Abfragen, Formulare, Berichte, Makros, VBA, Beziehungen, verknüpfte Tabellen", deep: false },
-  names: { label: "Namen", description: "Tabellen- und Spaltennamen, die in SQL Ärger machen", deep: false },
-  incident: { label: "Störungsprogramm", description: "Tabelle STOERUNG mit Spalte ID für den Index Id", deep: false },
+/** Deep checks read every value and take longer on big files. Labels and descriptions live in the translations (`check.<id>.label`). */
+export const CHECK_INFO: Record<CheckId, { deep: boolean }> = {
+  header: { deep: false },
+  tables: { deep: false },
+  columns: { deep: true },
+  keys: { deep: true },
+  values: { deep: true },
+  objects: { deep: false },
+  names: { deep: false },
+  incident: { deep: false },
 };
 
 export type Diagnosis = {
@@ -98,7 +99,7 @@ export type Diagnosis = {
 export type WorkerRequest = { file: Blob; options: CheckOptions };
 
 /** Unreadable files still get the header findings, so the user learns why. */
-export type WorkerResult = { report: Diagnosis } | { error: string; findings: Finding[] };
+export type WorkerResult = { report: Diagnosis } | { error: Message; findings: Finding[] };
 
 export function totalLost(lost: LostObjects): number {
   return Object.values(lost).reduce((sum, count) => sum + count, 0);

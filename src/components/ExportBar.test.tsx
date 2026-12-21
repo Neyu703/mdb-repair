@@ -17,32 +17,32 @@ afterEach(() => {
 });
 
 describe("ExportBar", () => {
-  it("lädt den Bericht als Text und als JSON herunter", () => {
+  it("downloads the report as text and as JSON", () => {
     const downloadText = vi.spyOn(download, "downloadText").mockImplementation(() => {});
     render(<ExportBar {...input} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Bericht als Text" }));
-    expect(downloadText).toHaveBeenCalledWith("Kunden_pruefbericht.txt", reportText(input), "text/plain");
+    fireEvent.click(screen.getByRole("button", { name: "Report as text" }));
+    expect(downloadText).toHaveBeenCalledWith("Customers_check-report.txt", reportText(input), "text/plain");
 
-    fireEvent.click(screen.getByRole("button", { name: "Bericht als JSON" }));
-    expect(downloadText).toHaveBeenCalledWith("Kunden_pruefbericht.json", reportJson(input), "application/json");
+    fireEvent.click(screen.getByRole("button", { name: "Report as JSON" }));
+    expect(downloadText).toHaveBeenCalledWith("Customers_check-report.json", reportJson(input), "application/json");
   });
 
-  it("kopiert den Text und meldet das Ergebnis", async () => {
+  it("copies the text and reports the result", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     stubClipboard(writeText);
     render(<ExportBar {...input} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Kopieren" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("In die Zwischenablage kopiert");
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Copied to the clipboard");
     expect(writeText).toHaveBeenCalledWith(reportText(input));
   });
 
-  it("meldet, wenn die Zwischenablage gesperrt ist", async () => {
-    stubClipboard(() => Promise.reject(new Error("verboten")));
+  it("reports when the clipboard is blocked", async () => {
+    stubClipboard(() => Promise.reject(new Error("forbidden")));
     render(<ExportBar {...input} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Kopieren" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Kopieren nicht möglich");
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Copying not possible");
   });
 });

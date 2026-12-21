@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
 import process from "process/browser";
 
-// Der Browser-Parser und seine Kryptografie-Abhängigkeiten erwarten diese Node-Globals.
+// The browser parser and its crypto dependencies expect these Node globals.
 Object.assign(globalThis, { Buffer, process });

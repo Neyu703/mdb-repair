@@ -3,17 +3,19 @@ import { act, createEvent, fireEvent, render, screen, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { describe, expect, it, vi } from "vitest";
+import { message } from "../core/message";
 import { DEFAULT_OPTIONS } from "../core/report";
 import { createAppStore } from "../store/diagnosis";
 import { diagnosis, finding } from "./__fixtures__/diagnosis";
 import { workerFactory } from "./__fixtures__/fakeWorker";
-import { DiagnosisPanel, MULTIPLE_FILES } from "./DiagnosisPanel";
+import { DiagnosisPanel } from "./DiagnosisPanel";
 import styles from "./DiagnosisPanel.module.scss";
 
 const report = diagnosis();
 const options = DEFAULT_OPTIONS;
 const MODIFIED = new Date(2023, 10, 14, 9, 5).getTime();
-const database = (name = "a.mdb"): File => new File(["daten"], name, { lastModified: MODIFIED });
+const MULTIPLE_FILES = "Please drop only one database at a time.";
+const database = (name = "a.mdb"): File => new File(["data"], name, { lastModified: MODIFIED });
 
 function renderPanel() {
   const factory = workerFactory();
@@ -24,7 +26,7 @@ function renderPanel() {
   );
   return {
     ...factory,
-    input: screen.getByLabelText<HTMLInputElement>("Access-Datenbank auswählen"),
+    input: screen.getByLabelText<HTMLInputElement>("Choose an Access database"),
     dropZone: screen.getByTestId("drop-zone"),
   };
 }
@@ -37,96 +39,96 @@ function dragLeave(target: Element, relatedTarget: Element): void {
 }
 
 describe("DiagnosisPanel", () => {
-  it("prüft eine ausgewählte Datei und zeigt die Diagnose", async () => {
+  it("checks a chosen file and shows the diagnosis", async () => {
     const { input, workers } = renderPanel();
     const file = database();
 
     await userEvent.upload(input, file);
     expect(workers[0].postMessage).toHaveBeenCalledWith({ file, options });
     expect(input.value).toBe("");
-    expect(screen.getByText("Ausgewählte Datei")).toBeInTheDocument();
+    expect(screen.getByText("Selected file")).toBeInTheDocument();
     expect(screen.getByText("a.mdb")).toBeInTheDocument();
-    expect(screen.getByText("0,0 MB · geändert 14.11.2023, 09:05")).toBeInTheDocument();
-    expect(screen.getByRole("status", { name: "Datenbank wird gelesen …" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Abbrechen" })).toBeInTheDocument();
+    expect(screen.getByText("0.0 MB · modified Nov 14, 2023, 9:05 AM")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Reading database …" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
 
     act(() => workers[0].reply({ report }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(screen.getByText("Rettbar")).toBeInTheDocument();
+    expect(screen.getByText("Rescuable")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Zurücksetzen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.queryByText("a.mdb")).not.toBeInTheDocument();
-    expect(screen.queryByText("Rettbar")).not.toBeInTheDocument();
+    expect(screen.queryByText("Rescuable")).not.toBeInTheDocument();
   });
 
-  it("zeigt den Fehler einer nicht lesbaren Datei samt Befunden zum Dateikopf", async () => {
+  it("shows the error of an unreadable file with its findings about the file header", async () => {
     const { input, workers } = renderPanel();
 
     await userEvent.upload(input, database());
-    act(() => workers[0].reply({ error: "nicht lesbar", findings: [finding({ check: "header", severity: "error", title: "Kein Access-Dateikopf" })] }));
-    expect(screen.getByRole("alert")).toHaveTextContent("nicht lesbar");
-    expect(within(screen.getByRole("list", { name: "Befunde zum Dateikopf" })).getByText("Kein Access-Dateikopf")).toBeInTheDocument();
+    act(() => workers[0].reply({ error: message("worker.unreadable"), findings: [finding({ check: "header", severity: "error", title: message("header.foreign.title"), detail: message("header.foreign.detail") })] }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The database cannot be read");
+    expect(within(screen.getByRole("list", { name: "Findings about the file header" })).getByText("Not an Access file")).toBeInTheDocument();
   });
 
-  it("zeigt einen Fehler ohne Befunde ohne leere Liste", async () => {
+  it("shows an error without findings and without an empty list", async () => {
     const { input, workers } = renderPanel();
 
     await userEvent.upload(input, database());
-    act(() => workers[0].reply({ error: "nicht lesbar", findings: [] }));
-    expect(screen.getByRole("alert")).toHaveTextContent("nicht lesbar");
-    expect(screen.queryByRole("list", { name: "Befunde zum Dateikopf" })).not.toBeInTheDocument();
+    act(() => workers[0].reply({ error: message("worker.unreadable"), findings: [] }));
+    expect(screen.getByRole("alert")).toHaveTextContent("The database cannot be read");
+    expect(screen.queryByRole("list", { name: "Findings about the file header" })).not.toBeInTheDocument();
   });
 
-  it("bietet nach geänderten Optionen eine erneute Prüfung derselben Datei an", async () => {
+  it("offers a re-check of the same file after changed options", async () => {
     const { input, workers } = renderPanel();
     const file = database();
 
     await userEvent.upload(input, file);
-    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
-    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Values" }));
+    expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
 
     act(() => workers[0].reply({ report }));
-    expect(screen.getByText("Die Prüfoptionen haben sich seit dieser Prüfung geändert.")).toBeInTheDocument();
+    expect(screen.getByText("The check options have changed since this check.")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: "Erneut prüfen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
     const changed = { ...options, enabled: { ...options.enabled, values: false } };
     expect(workers[1].postMessage).toHaveBeenCalledWith({ file, options: changed });
     act(() => workers[1].reply({ report }));
-    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
-    expect(screen.getByRole("button", { name: "Erneut prüfen" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("switch", { name: "Werte" }));
-    expect(screen.queryByRole("button", { name: "Erneut prüfen" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Values" }));
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("switch", { name: "Values" }));
+    expect(screen.queryByRole("button", { name: "Check again" })).not.toBeInTheDocument();
   });
 
-  it("bricht eine laufende Prüfung ab", async () => {
+  it("cancels a running check", async () => {
     const { input, workers } = renderPanel();
 
     await userEvent.upload(input, database());
-    await userEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(workers[0].terminate).toHaveBeenCalled();
     expect(screen.queryByText("a.mdb")).not.toBeInTheDocument();
   });
 
-  it("ignoriert eine Auswahl ohne Datei", () => {
+  it("ignores a selection without a file", () => {
     const { input, create } = renderPanel();
 
     fireEvent.change(input, { target: { files: [] } });
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("öffnet die Dateiauswahl über den Button", async () => {
+  it("opens the file chooser via the button", async () => {
     const { input } = renderPanel();
     const click = vi.spyOn(input, "click");
 
-    await userEvent.click(screen.getByRole("button", { name: "Datei auswählen" }));
+    await userEvent.click(screen.getByRole("button", { name: "Choose file" }));
     expect(click).toHaveBeenCalled();
   });
 
-  it("hebt die Ablagefläche beim Ziehen hervor und nur beim Verlassen nach außen wieder auf", () => {
+  it("highlights the drop zone while dragging and clears it only when leaving outwards", () => {
     const { dropZone } = renderPanel();
-    const child = screen.getByText("Datenbank (.mdb, .accdb) hier ablegen");
+    const child = screen.getByText("Drop a database (.mdb, .accdb) here");
 
     fireEvent.dragOver(dropZone);
     expect(dropZone).toHaveClass(styles.drop, styles.dropActive);
@@ -142,7 +144,7 @@ describe("DiagnosisPanel", () => {
     expect(dropZone).not.toHaveClass(styles.dropActive);
   });
 
-  it("prüft eine abgelegte Datei", () => {
+  it("checks a dropped file", () => {
     const { dropZone, workers } = renderPanel();
     const file = database();
 
@@ -152,7 +154,7 @@ describe("DiagnosisPanel", () => {
     expect(workers[0].postMessage).toHaveBeenCalledWith({ file, options });
   });
 
-  it("weist mehrere abgelegte Dateien ab und löscht die Meldung beim nächsten Versuch", async () => {
+  it("rejects several dropped files and clears the message on the next attempt", async () => {
     const { dropZone, input, create } = renderPanel();
 
     fireEvent.drop(dropZone, { dataTransfer: { files: [database("a.mdb"), database("b.mdb")] } });

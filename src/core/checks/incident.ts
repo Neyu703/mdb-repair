@@ -14,12 +14,8 @@ export function findIncidentTable(tables: TableReport[]): IncidentTable {
 
 const NOTES: Record<IncidentTable, Finding[]> = {
   absent: [],
-  "with-id": [
-    finding("incident", "info", "Tabelle STOERUNG erkannt", "Meldet Access „Id ist in dieser Tabelle kein Index“, legt das Reparaturskript diesen Index auf der Spalte ID neu an.", { table: INCIDENT }),
-  ],
-  "without-id": [
-    finding("incident", "warning", "STOERUNG ohne Spalte ID", "Das Störungsprogramm erwartet den Index Id auf der Spalte ID. Ohne die Spalte kann das Reparaturskript ihn nicht anlegen, das Programm meldet dann weiter „Id ist in dieser Tabelle kein Index“.", { table: INCIDENT }),
-  ],
+  "with-id": [finding("incident", "info", "incident.detected", { table: INCIDENT })],
+  "without-id": [finding("incident", "warning", "incident.noId", { table: INCIDENT })],
 };
 
 function run({ tables }: CheckContext): CheckOutput {
