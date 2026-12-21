@@ -16,7 +16,7 @@ const names = (): string[] =>
   within(screen.getByRole("list", { name: "Tabellen" }))
     .getAllByRole("listitem")
     .filter((item) => item.parentElement?.getAttribute("aria-label") === "Tabellen")
-    .map((item) => item.querySelector("summary span")?.textContent ?? "");
+    .map((item) => item.querySelector("summary code")?.textContent ?? "");
 
 describe("TablesSection", () => {
   it("zeigt jede Tabelle mit Zeilen, Status, Spalten und eigenen Befunden", () => {

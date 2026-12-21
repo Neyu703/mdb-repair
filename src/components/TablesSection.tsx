@@ -15,7 +15,7 @@ function TableRow({ table, findings }: Row): JSX.Element {
     <li className={styles.table}>
       <details>
         <summary>
-          <span className={styles.tableName}>{table.name}</span>
+          <code className={styles.tableName}>{table.name}</code>
           <span className={styles.tableRows}>{describeRows(table)}</span>
           <StatusPill tone={status.tone}>{status.label}</StatusPill>
         </summary>

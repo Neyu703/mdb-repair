@@ -1,0 +1,45 @@
+@use "panel" as *;
+@use "@neyu703/react-lib/scss/mixins" as *;
+
+.procedure {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+
+    h2 {
+        @include title;
+        letter-spacing: 0;
+    }
+}
+
+.details {
+    border-top: 1px solid var(--separator);
+
+    > summary {
+        @include summary;
+        font-weight: 600;
+    }
+
+    &[open] > summary::before {
+        transform: rotate(45deg);
+    }
+
+    ol,
+    p {
+        @include subhead;
+        padding-left: 4px;
+    }
+
+    ol {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0 0 12px 24px;
+    }
+
+    p {
+        padding-bottom: 12px;
+        max-width: 62ch;
+    }
+}

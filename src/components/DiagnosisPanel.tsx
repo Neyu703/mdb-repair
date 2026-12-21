@@ -42,10 +42,10 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
 
   return (
     <section className={styles.panel} aria-labelledby="diagnosis-heading">
-      <h2 id="diagnosis-heading">1. Datei prüfen</h2>
+      <h2 id="diagnosis-heading">Prüfen</h2>
       <p className={styles.lead}>Zeigt, ob sich alle Daten lesen lassen und was die Datei enthält. Die Datei bleibt auf deinem Gerät.</p>
       <div
-        className={dragging ? `${styles.drop} ${styles.dropActive}` : styles.drop}
+        className={[styles.drop, dragging && styles.dropActive, dropError && styles.dropInvalid].filter(Boolean).join(" ")}
         data-testid="drop-zone"
         onDragOver={(event) => {
           event.preventDefault();
@@ -70,11 +70,11 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
             if (file) scanFile(file);
           }}
         />
-        <Button variant="primary" onClick={() => inputRef.current?.click()}>
+        <Button onClick={() => inputRef.current?.click()}>
           Datei auswählen
         </Button>
       </div>
-      {dropError && <p className={styles.error} role="alert">{dropError}</p>}
+      {dropError && <p className={styles.error} role="alert"><span aria-hidden="true">✕ </span>{dropError}</p>}
       <OptionsPanel />
 
       {scan.status !== "idle" && (
