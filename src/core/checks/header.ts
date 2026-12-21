@@ -45,12 +45,12 @@ function protectionFindings(engine: Engine, { passwordSet, encoded }: Protection
     return [
       warning(
         "Datenbank ist verschlüsselt",
-        "Die Datei ist mit einem Datenbankkennwort verschlüsselt. Ohne Kennwort können weder diese Prüfung noch das Reparaturskript sie lesen. In Access exklusiv mit Kennwort öffnen, unter „Datei → Informationen“ die Datenbank entschlüsseln und dann erneut prüfen.",
+        "Die Datei ist mit einem Datenbankkennwort verschlüsselt. Diese Prüfung im Browser kann sie nicht lesen. Das Reparaturskript fragt beim Start nach dem Kennwort oder nimmt es über /kennwort: entgegen (die Abfrage ist sicherer, denn /kennwort: steht in der Prozessliste im Klartext).",
       ),
     ];
   }
   const password: Finding[] = passwordSet
-    ? [warning("Datenbankkennwort gesetzt", "Das Reparaturskript öffnet die Datei ohne Kennwort und scheitert daran. In Access die Datei exklusiv öffnen, das Datenbankkennwort entfernen und danach reparieren.")]
+    ? [warning("Datenbankkennwort gesetzt", "Das Reparaturskript fragt beim Start nach dem Kennwort oder nimmt es über /kennwort: entgegen. Die Abfrage ist sicherer, denn /kennwort: steht in der Prozessliste im Klartext.")]
     : [];
   const coded: Finding[] = encoded
     ? [info("Datenbank ist kodiert", "Die Datei wurde mit „Datenbank kodieren“ verschlüsselt. Die Prüfung und Access lesen sie trotzdem.")]
