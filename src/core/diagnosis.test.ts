@@ -105,9 +105,9 @@ describe("runChecks", () => {
     expect(report.incidentTable).toBe("absent");
   });
 
-  it("liest ohne Prüfungen keine Zeilen und meldet lesbar", () => {
+  it("liest ohne Prüfungen keine Zeilen und urteilt nicht über die Rettbarkeit", () => {
     const reader = fakeReader({ T: { columns: ["A"], rowCount: 2, dataError: new Error("nie gelesen") } }, catalog([]));
-    expect(runChecks(reader, sampleBytes(), only([]))).toMatchObject({ verdict: "rescuable", findings: [], checks: [], tables: [{ name: "T", readRows: 2, error: null }] });
+    expect(runChecks(reader, sampleBytes(), only([]))).toMatchObject({ verdict: "unchecked", findings: [], checks: [], tables: [{ name: "T", readRows: 2, error: null }] });
   });
 
   it("lässt Fehler beim Lesen des Tabellenkatalogs zum Aufrufer durch", () => {

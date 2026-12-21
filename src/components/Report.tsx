@@ -7,7 +7,7 @@ import type { ExportInput } from "./exportReport";
 import { FileFactsList } from "./FileFactsList";
 import { FindingsSection } from "./FindingsSection";
 import { TablesSection } from "./TablesSection";
-import { VERDICT_LABELS, VERDICT_TEXTS, describeLost } from "./format";
+import { VERDICT_LABELS, VERDICT_TEXTS, VERDICT_TONES, describeLost } from "./format";
 import styles from "./Report.module.scss";
 
 // Known case of the incident program: Access reports "Id ist in dieser Tabelle kein Index" for STOERUNG.
@@ -27,7 +27,7 @@ function incidentNote(report: Diagnosis): string | null {
 function Verdict({ report }: { report: Diagnosis }): JSX.Element {
   return (
     <div className={styles.verdict}>
-      <StatusPill tone={report.verdict === "rescuable" ? "ok" : "warn"} className={styles.verdictPill}>{VERDICT_LABELS[report.verdict]}</StatusPill>
+      <StatusPill tone={VERDICT_TONES[report.verdict]} className={styles.verdictPill}>{VERDICT_LABELS[report.verdict]}</StatusPill>
       <p>{VERDICT_TEXTS[report.verdict]}</p>
     </div>
   );

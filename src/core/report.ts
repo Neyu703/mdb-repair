@@ -24,7 +24,8 @@ export type LostObjects = {
 /** STOERUNG gets the index Id on its column ID from the repair script. */
 export type IncidentTable = "absent" | "with-id" | "without-id";
 
-export type Verdict = "rescuable" | "damaged";
+/** "unchecked": no error found, but the tables check did not run, so nothing says the data is readable. */
+export type Verdict = "rescuable" | "damaged" | "unchecked";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -110,7 +111,8 @@ export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
 }
 
-/** Any error finding makes the file damaged; warnings and infos do not. */
-export function verdictOf(findings: Finding[]): Verdict {
-  return findings.some(({ severity }) => severity === "error") ? "damaged" : "rescuable";
+/** Any error finding makes the file damaged; warnings and infos do not. "Rescuable" needs the tables check, it is the one that reads every row. */
+export function verdictOf(findings: Finding[], checks: CheckId[]): Verdict {
+  if (findings.some(({ severity }) => severity === "error")) return "damaged";
+  return checks.includes("tables") ? "rescuable" : "unchecked";
 }

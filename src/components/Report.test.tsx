@@ -26,6 +26,13 @@ describe("Report", () => {
     expect(screen.getByRole("group", { name: "Bericht exportieren" })).toBeInTheDocument();
   });
 
+  it("urteilt ohne Tabellenprüfung nicht über die Rettbarkeit", () => {
+    renderReport(diagnosis({ verdict: "unchecked", checks: ["names"] }));
+    expect(screen.getByText("Nicht geprüft")).toBeInTheDocument();
+    expect(screen.queryByText("Rettbar")).not.toBeInTheDocument();
+    expect(screen.getByText(/Die Tabellenprüfung einschalten und erneut prüfen/)).toBeInTheDocument();
+  });
+
   it("zeigt eine beschädigte Datei", () => {
     renderReport(diagnosis({ verdict: "damaged", findings: [finding({ severity: "error" })] }));
     expect(screen.getByText("Beschädigt")).toBeInTheDocument();

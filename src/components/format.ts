@@ -22,9 +22,12 @@ export function describeFile({ size, modified }: FileInfo): string {
 export const SEVERITY_LABELS: Record<Severity, string> = { error: "Fehler", warning: "Warnung", info: "Hinweis" };
 export const SEVERITY_TONES: Record<Severity, StatusTone> = { error: "fail", warning: "warn", info: "neutral" };
 
-export const VERDICT_LABELS: Record<Diagnosis["verdict"], string> = { rescuable: "Rettbar", damaged: "Beschädigt" };
+export const VERDICT_LABELS: Record<Diagnosis["verdict"], string> = { rescuable: "Rettbar", damaged: "Beschädigt", unchecked: "Nicht geprüft" };
+export const VERDICT_TONES: Record<Diagnosis["verdict"], StatusTone> = { rescuable: "ok", damaged: "warn", unchecked: "neutral" };
 export const VERDICT_TEXTS: Record<Diagnosis["verdict"], string> = {
   rescuable: "Die Prüfung fand keine Fehler. Das Reparaturskript kann die Daten in eine neue Datei retten, die Access wieder öffnet.",
+  unchecked:
+    "Ohne die Tabellenprüfung wurden die Zeilen nicht gelesen. Ob sich die Daten retten lassen, sagt dieser Bericht nicht. Die Tabellenprüfung einschalten und erneut prüfen.",
   damaged:
     "Die Prüfung fand Fehler. Das Reparaturskript versucht es trotzdem, kann bei den betroffenen Tabellen aber abbrechen. Vorher eine Sicherungskopie suchen.",
 };
