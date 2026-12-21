@@ -1,6 +1,6 @@
-// Wiring of the shared i18n setup to this app: its catalogs, languages and document title. English is the default.
+// Wiring of the react-lib i18n setup (@neyu703/react-lib/i18n) to this app: its catalogs, languages and document title. English is the default.
 // Only the UI imports this module; src/core stays free of it (it runs in a web worker).
-import { createI18n } from "./shared/createI18n";
+import { createI18n } from "@neyu703/react-lib/i18n";
 import de from "./de.json";
 import en from "./en.json";
 

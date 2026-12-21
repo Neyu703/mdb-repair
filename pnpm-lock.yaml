@@ -216,8 +216,8 @@ importers:
         version: 3.0.0
     devDependencies:
       '@neyu703/react-lib':
-        specifier: github:Neyu703/React-Lib#v0.5.1
-        version: git+https://github.com/Neyu703/React-Lib.git#d0198472a71405d7cea11c751b5753245810e869(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
+        specifier: github:Neyu703/React-Lib#v0.9.0
+        version: git+https://github.com/Neyu703/React-Lib.git#979e9d736715aae179c30829740940679489cc90(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -384,16 +384,22 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#d0198472a71405d7cea11c751b5753245810e869':
-    resolution: {commit: d0198472a71405d7cea11c751b5753245810e869, repo: https://github.com/Neyu703/React-Lib.git, type: git}
-    version: 0.5.1
+  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#979e9d736715aae179c30829740940679489cc90':
+    resolution: {commit: 979e9d736715aae179c30829740940679489cc90, repo: https://github.com/Neyu703/React-Lib.git, type: git}
+    version: 0.9.0
     peerDependencies:
       '@reduxjs/toolkit': ^2.0.0
       '@testing-library/react': ^16.0.0
+      i18next: ^27.2.16
       react: ^19.0.0
+      react-i18next: ^18.0.4
       react-redux: ^9.0.0
     peerDependenciesMeta:
       '@testing-library/react':
+        optional: true
+      i18next:
+        optional: true
+      react-i18next:
         optional: true
 
   '@nodable/entities@3.1.0':
@@ -1570,13 +1576,15 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#d0198472a71405d7cea11c751b5753245810e869(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
+  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#979e9d736715aae179c30829740940679489cc90(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
     dependencies:
       '@reduxjs/toolkit': 2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       react: 19.3.1
       react-redux: 9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1)
     optionalDependencies:
       '@testing-library/react': 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      i18next: 27.2.16(typescript@6.0.3)
+      react-i18next: 18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3)
 
   '@nodable/entities@3.1.0': {}
 

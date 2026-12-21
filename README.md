@@ -25,7 +25,7 @@ The page is available in English and German and switches with the language contr
 
 - Translations live in `src/i18n/en.json` and `src/i18n/de.json` (flat keys, plurals as `_one`/`_other`). English is the source: the key type is derived from `en.json`, so a missing key fails the type check, and a test compares the key sets and placeholders of both files.
 - To add a language: copy `en.json` to `<code>.json`, translate it, and register it in `LANGUAGES` and the resources in `src/i18n/index.ts`.
-- `src/i18n/shared/` (`createI18n.ts`, `LanguageSwitcher.tsx`) is app-independent and only depends on `react`, `i18next`, `react-i18next` and the `Segmented` control of `react-lib`. It can be moved into a shared package unchanged.
+- The generic part (`createI18n`, `LanguageSwitcher`) comes from `@neyu703/react-lib/i18n` (react-lib 0.9.0); this repo only holds the catalogs, the language list and the message rendering. `i18next` and `react-i18next` are installed here as the lib's peer dependencies.
 - The Windows script `MDB_repair.cmd` is English only; it is a console tool, not part of the page.
 
 ## Usage

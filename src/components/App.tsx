@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import { LanguageSwitcher } from "@neyu703/react-lib/i18n";
 import { i18nController } from "../i18n";
-import { LanguageSwitcher } from "../i18n/shared/LanguageSwitcher";
 import { DiagnosisPanel } from "./DiagnosisPanel";
 import { Procedure } from "./Procedure";
 import { RepairPanel } from "./RepairPanel";

@@ -25,7 +25,7 @@
         "stream-browserify": "3.0.0"
     },
     "devDependencies": {
-        "@neyu703/react-lib": "github:Neyu703/React-Lib#v0.5.1",
+        "@neyu703/react-lib": "github:Neyu703/React-Lib#v0.9.0",
         "@testing-library/dom": "10.4.2",
         "@testing-library/jest-dom": "7.0.1",
         "@testing-library/react": "16.3.3",
