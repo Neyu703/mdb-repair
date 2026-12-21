@@ -17,6 +17,8 @@ export type FakeTable = {
   dataError?: unknown;
   /** Thrown by any read that includes the column. */
   columnErrors?: Record<string, unknown>;
+  /** Thrown only when a read that includes the column reaches the given zero-based row. */
+  lateColumnErrors?: Record<string, { row: number; error: unknown }>;
 };
 export type FakeEntry = FakeTable | { tableError: unknown };
 
@@ -27,7 +29,7 @@ export function column(spec: FakeColumn | string): Column {
 
 type ReadOptions = { columns?: readonly string[]; rowLimit?: number };
 
-export function fakeTable({ columns = [], rowCount, rows = [], dataError, columnErrors = {} }: FakeTable): Table {
+export function fakeTable({ columns = [], rowCount, rows = [], dataError, columnErrors = {}, lateColumnErrors = {} }: FakeTable): Table {
   const definitions = columns.map(column);
   return {
     rowCount: rowCount ?? rows.length,
@@ -38,7 +40,10 @@ export function fakeTable({ columns = [], rowCount, rows = [], dataError, column
       const names = wanted ?? definitions.map(({ name }) => name);
       const broken = names.find((name) => name in columnErrors);
       if (broken !== undefined) throw columnErrors[broken];
-      return rows.slice(0, rowLimit ?? Infinity).map((row) => Object.fromEntries(names.map((name) => [name, row[name] ?? null])));
+      const read = rows.slice(0, rowLimit ?? Infinity);
+      const late = names.find((name) => name in lateColumnErrors && read.length > lateColumnErrors[name].row);
+      if (late !== undefined) throw lateColumnErrors[late].error;
+      return read.map((row) => Object.fromEntries(names.map((name) => [name, row[name] ?? null])));
     },
   } as unknown as Table;
 }

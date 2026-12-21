@@ -43,7 +43,7 @@ function sharedRead(table: Table, plan: ScanPlan): { rows: Row[] | null; readErr
   }
 }
 
-/** Reads columns one by one, each at most once, to tell which column breaks a failed shared read. */
+/** Reads columns one by one, each at most once, to tell which column breaks a failed shared read. Reads as many rows as the shared read did, else a defect further down would go unnoticed. */
 function columnReader(table: Table, rowLimit: number): (column: string) => ColumnRead {
   const cache = new Map<string, ColumnRead>();
   return (column) => {
@@ -71,7 +71,11 @@ export function scanTable(reader: Reader, name: string, plan: ScanPlan): TableSc
   }
   const { rows, readError } = sharedRead(table, plan);
   const limited = rows && plan.rowLimit > 0 ? rows.slice(0, plan.rowLimit) : rows;
-  const readColumn = columnReader(table, plan.rowLimit);
+  const readColumn = columnReader(table, plan.fullRead ? 0 : plan.rowLimit);
+  const columnValues = (column: string): Value[] | null => {
+    const { values } = readColumn(column);
+    return values && plan.rowLimit > 0 ? values.slice(0, plan.rowLimit) : values;
+  };
   return {
     name,
     columns,
@@ -79,7 +83,7 @@ export function scanTable(reader: Reader, name: string, plan: ScanPlan): TableSc
     definitionError: null,
     rows,
     readError,
-    values: (column) => (limited ? limited.map((row) => row[column]) : readColumn(column).values),
+    values: (column) => (limited ? limited.map((row) => row[column]) : columnValues(column)),
     columnError: (column) => (rows ? null : readColumn(column).error),
   };
 }

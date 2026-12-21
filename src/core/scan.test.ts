@@ -73,4 +73,13 @@ describe("scanTable", () => {
     const scan = scanTable(fakeReader({ T: { columns: ["A", "B"], rows, columnErrors: { B: new Error("x") } } }), "T", full);
     expect(scan.values("A")).toEqual([1, 2, 3]);
   });
+
+  it("liest bei der Spaltensuche so viele Zeilen wie der gescheiterte Lesevorgang", () => {
+    const entry = { columns: ["A", "B"], rows, lateColumnErrors: { B: { row: 2, error: new Error("Seite defekt") } } };
+    const scan = scanTable(fakeReader({ T: entry }), "T", { ...full, rowLimit: 1 });
+    expect(scan.readError).toBe("Seite defekt");
+    expect(scan.columnError("B")).toBe("Seite defekt");
+    expect(scan.columnError("A")).toBeNull();
+    expect(scan.values("A")).toEqual([1]);
+  });
 });
