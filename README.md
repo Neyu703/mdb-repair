@@ -103,3 +103,7 @@ Tested with a copy of a `STOER2000.mdb` with 26,884 rows: main route with DAO 16
 ## Deployment
 
 `react-lib` is a private repo, so GitHub Actions cannot install it. That is why the page is built locally and the folder `site/` is committed. `.github/workflows/pages.yml` only uploads that folder to GitHub Pages. Before every commit that changes the app: `pnpm test` and `pnpm build`, then commit `site/` too.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party material stays under its own terms, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
