@@ -216,8 +216,8 @@ importers:
         version: 3.0.0
     devDependencies:
       '@neyu703/react-lib':
-        specifier: github:Neyu703/React-Lib#d526d9928257e058541a4618d487200f988a3e9e
-        version: git+https://github.com/Neyu703/React-Lib.git#d526d9928257e058541a4618d487200f988a3e9e(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
+        specifier: github:Neyu703/React-Lib#d162621e3aefa38df2a4963387e660d49a53c7bf
+        version: https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2
@@ -384,8 +384,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#d526d9928257e058541a4618d487200f988a3e9e':
-    resolution: {commit: d526d9928257e058541a4618d487200f988a3e9e, repo: https://github.com/Neyu703/React-Lib.git, type: git}
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf':
+    resolution: {gitHosted: true, integrity: sha512-khyiEJIB7K2XZKLqjCNFofrKQbVliTXgAGK/HczeJkl857IreORZ1y1se8POu0wj2A89ErpzR1nNvr1Z2ajTOw==, tarball: https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf}
     version: 0.13.0
     peerDependencies:
       '@reduxjs/toolkit': ^2.0.0
@@ -1576,7 +1576,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@neyu703/react-lib@git+https://github.com/Neyu703/React-Lib.git#d526d9928257e058541a4618d487200f988a3e9e(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
+  '@neyu703/react-lib@https://codeload.github.com/Neyu703/React-Lib/tar.gz/d162621e3aefa38df2a4963387e660d49a53c7bf(@reduxjs/toolkit@2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1))(@testing-library/react@16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(i18next@27.2.16(typescript@6.0.3))(react-i18next@18.0.4(@types/react@19.3.0)(i18next@27.2.16(typescript@6.0.3))(react@19.3.1)(typescript@6.0.3))(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)':
     dependencies:
       '@reduxjs/toolkit': 2.14.0(@types/react@19.3.0)(react-redux@9.3.1(@types/react@19.3.0)(react@19.3.1)(redux@5.0.1))(react@19.3.1)
       react: 19.3.1
