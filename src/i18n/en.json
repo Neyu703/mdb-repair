@@ -239,7 +239,7 @@
   "header.nearLimit.title": "File close to 2 GB",
   "header.nearLimit.detail": "The file is {{gigabytes, number(maximumFractionDigits: 2)}} GB, Access handles 2 GB at most. When compacting, Access briefly needs additional space; if the limit is reached, it aborts. Move old data out.",
   "header.encrypted.title": "Database is encrypted",
-  "header.encrypted.detail": "The file is encrypted with a database password. This check in the browser cannot read it. The repair script asks for the password on start or takes it via /password: (the prompt is safer, because /password: appears in the process list in plain text).",
+  "header.encrypted.detail": "The file is encrypted with a database password. The check asks for it. The repair script asks for the password on start or takes it via /password: (the prompt is safer, because /password: appears in the process list in plain text).",
   "header.passwordSet.title": "Database password set",
   "header.passwordSet.detail": "The repair script asks for the password on start or takes it via /password:. The prompt is safer, because /password: appears in the process list in plain text.",
   "header.encoded.title": "Database is encoded",
@@ -315,5 +315,20 @@
   "incident.detected.title": "Table STOERUNG detected",
   "incident.detected.detail": "If Access reports \"'Id' is not an index in this table\", the repair script recreates this index on the column ID.",
   "incident.noId.title": "STOERUNG without column ID",
-  "incident.noId.detail": "The incident program expects the index Id on the column ID. Without the column the repair script cannot create it, so the program keeps reporting \"'Id' is not an index in this table\"."
+  "incident.noId.detail": "The incident program expects the index Id on the column ID. Without the column the repair script cannot create it, so the program keeps reporting \"'Id' is not an index in this table\".",
+
+  "diagnosis.progress": "Table {{current, number}} of {{total, number}}: {{table}}",
+  "password.label": "Database password",
+  "password.submit": "Check with password",
+  "password.hint": "The password stays in this browser tab and is not stored.",
+  "worker.passwordNeeded": "The database is encrypted. Enter its password to check it.",
+  "worker.passwordWrong": "This password does not open the database.",
+  "rescue.all": "Download all tables (ZIP)",
+  "rescue.table": "Download rows (CSV)",
+  "rescue.hint": "Readable rows only. Indexes, relationships, queries and forms are not included.",
+  "rescue.complete": "All rows were exported.",
+  "rescue.failed": "The export did not work. Check the file again.",
+  "rescue.rows": "{{name}}: {{rows}} of {{total}} rows exported.",
+  "rescue.dropped": "Unreadable columns left out: {{columns}}.",
+  "rescue.unreadable": "{{name}}: not readable, no file."
 }

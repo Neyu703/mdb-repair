@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { downloadText } from "./download";
+import { download, downloadText } from "./download";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -31,5 +31,20 @@ describe("downloadText", () => {
 
     vi.runAllTimers();
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:report");
+  });
+});
+
+describe("download", () => {
+  it("keeps the type of binary content", () => {
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      blobs.push(blob);
+      return "blob:zip";
+    });
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    download("a.zip", new Uint8Array([1, 2]), "application/zip");
+    expect(blobs[0].type).toBe("application/zip");
+    expect(blobs[0].size).toBe(2);
   });
 });

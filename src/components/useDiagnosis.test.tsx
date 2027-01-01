@@ -55,6 +55,26 @@ describe("useDiagnosis", () => {
     expect(workers[0].terminate).toHaveBeenCalled();
   });
 
+  it("keeps the password for a rescan and does nothing without a file", () => {
+    const { create, workers } = workerFactory();
+    const { result } = renderDiagnosis(create);
+    const file = database();
+
+    act(() => result.current.unlock("geheim"));
+    act(() => result.current.rescan());
+    expect(workers).toHaveLength(0);
+    expect(result.current.source()).toBeNull();
+
+    act(() => result.current.scanFile(file));
+    act(() => result.current.unlock("geheim"));
+    act(() => result.current.rescan());
+    expect(workers[2].postMessage).toHaveBeenCalledWith({ file, options, password: "geheim" });
+    expect(result.current.source()).toEqual({ file, password: "geheim" });
+
+    act(() => result.current.clear());
+    expect(result.current.source()).toBeNull();
+  });
+
   it("reports a crashed worker", () => {
     const { create, workers } = workerFactory();
     const { result } = renderDiagnosis(create);

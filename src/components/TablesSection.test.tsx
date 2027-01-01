@@ -21,7 +21,7 @@ const names = (): string[] =>
 
 describe("TablesSection", () => {
   it("shows every table with rows, status, columns and its own findings", () => {
-    render(<TablesSection tables={tables} findings={findings} />);
+    render(<TablesSection tables={tables} findings={findings} source={() => null} />);
     expect(screen.getByRole("heading", { name: "3 tables" })).toBeInTheDocument();
     expect(names()).toEqual(["STOERUNG", "ARCHIV", "KUNDEN"]);
     expect(screen.getByText("3 rows")).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe("TablesSection", () => {
   });
 
   it("searches by name and optionally shows only tables with problems", async () => {
-    render(<TablesSection tables={tables} findings={findings} />);
+    render(<TablesSection tables={tables} findings={findings} source={() => null} />);
     await userEvent.type(screen.getByRole("searchbox", { name: "Search tables" }), " ar ");
     expect(names()).toEqual(["ARCHIV"]);
 
@@ -53,7 +53,7 @@ describe("TablesSection", () => {
   });
 
   it("reports a file without tables", () => {
-    render(<TablesSection tables={[]} findings={[]} />);
+    render(<TablesSection tables={[]} findings={[]} source={() => null} />);
     expect(screen.getByRole("heading", { name: "0 tables" })).toBeInTheDocument();
     expect(screen.getByText(/The file contains no tables of its own/)).toBeInTheDocument();
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();

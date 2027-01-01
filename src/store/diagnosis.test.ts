@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { message } from "../core/message";
 import { DEFAULT_OPTIONS } from "../core/report";
 import type { Diagnosis } from "../core/report";
-import { cleared, createAppStore, failed, selectScan, started, succeeded } from "./diagnosis";
+import { cleared, createAppStore, failed, progressed, selectScan, started, succeeded } from "./diagnosis";
 import type { FileInfo } from "./diagnosis";
 import { OPTIONS_KEY, checkToggled, selectOptions } from "./options";
 import type { OptionsStorage } from "./options";
@@ -68,5 +68,13 @@ describe("createAppStore with storage", () => {
 
     store.dispatch(checkToggled({ check: "values", enabled: false }));
     expect(JSON.parse(storage.items[OPTIONS_KEY])).toEqual({ enabled: { ...DEFAULT_OPTIONS.enabled, values: false }, rowLimit: 1000 });
+  });
+});
+
+describe("progressed", () => {
+  it("is ignored while no file is being read", () => {
+    const store = createAppStore();
+    store.dispatch(progressed({ done: 0, total: 1, table: "A" }));
+    expect(store.getState().scan).toEqual({ status: "idle" });
   });
 });

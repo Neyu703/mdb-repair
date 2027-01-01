@@ -39,6 +39,30 @@ function dragLeave(target: Element, relatedTarget: Element): void {
 }
 
 describe("DiagnosisPanel", () => {
+  it("shows the table being checked", async () => {
+    const { input, workers } = renderPanel();
+    await userEvent.upload(input, database());
+    act(() => workers[0].reply({ progress: { done: 1, total: 4, table: "ARCHIV" } } as never));
+    expect(screen.getByRole("progressbar", { name: "Table 2 of 4: ARCHIV" })).toHaveAttribute("aria-valuenow", "25");
+    act(() => workers[0].reply({ report }));
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("checks an encrypted file again with the password and keeps it for a rescan", async () => {
+    const { input, workers } = renderPanel();
+    const file = database();
+    await userEvent.upload(input, file);
+    act(() => workers[0].reply({ error: message("worker.passwordNeeded"), findings: [], password: "needed" }));
+
+    await userEvent.type(screen.getByLabelText("Database password"), "geheim");
+    await userEvent.click(screen.getByRole("button", { name: "Check with password" }));
+    expect(workers[1].postMessage).toHaveBeenCalledWith({ file, options, password: "geheim" });
+
+    act(() => workers[1].reply({ error: message("worker.passwordWrong"), findings: [], password: "wrong" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("This password does not open the database.");
+    expect(screen.getByLabelText("Database password")).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("checks a chosen file and shows the diagnosis", async () => {
     const { input, workers } = renderPanel();
     const file = database();

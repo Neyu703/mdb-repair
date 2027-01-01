@@ -1,7 +1,7 @@
 import { configureStore, createSlice } from "@reduxjs/toolkit";
 import type { PayloadAction } from "@reduxjs/toolkit";
 import type { Message } from "../core/message";
-import type { CheckOptions, Diagnosis, Finding } from "../core/report";
+import type { CheckOptions, Diagnosis, Finding, PasswordState, Progress } from "../core/report";
 import { optionsReducer, readOptions, writeOptions } from "./options";
 import type { OptionsStorage } from "./options";
 
@@ -11,9 +11,9 @@ export type FileInfo = { name: string; size: number; modified: number };
 /** Every scan remembers the options it ran with, so the panel can offer a re-scan once they change. */
 export type ScanState =
   | { status: "idle" }
-  | { status: "reading"; file: FileInfo; options: CheckOptions }
+  | { status: "reading"; file: FileInfo; options: CheckOptions; progress?: Progress }
   | { status: "ready"; file: FileInfo; options: CheckOptions; report: Diagnosis }
-  | { status: "failed"; file: FileInfo; options: CheckOptions; error: Message; findings: Finding[] };
+  | { status: "failed"; file: FileInfo; options: CheckOptions; error: Message; findings: Finding[]; password?: PasswordState };
 
 type Scanned = { file: FileInfo; options: CheckOptions };
 
@@ -26,7 +26,12 @@ const scan = createSlice({
       status: "ready",
       ...payload,
     }),
-    failed: (_state, { payload }: PayloadAction<Scanned & { error: Message; findings: Finding[] }>): ScanState => ({
+    progressed: (state, { payload }: PayloadAction<Progress>): ScanState =>
+      state.status === "reading" ? { ...state, progress: payload } : state,
+    failed: (
+      _state,
+      { payload }: PayloadAction<Scanned & { error: Message; findings: Finding[]; password?: PasswordState }>,
+    ): ScanState => ({
       status: "failed",
       ...payload,
     }),
@@ -34,7 +39,7 @@ const scan = createSlice({
   },
 });
 
-export const { started, succeeded, failed, cleared } = scan.actions;
+export const { started, progressed, succeeded, failed, cleared } = scan.actions;
 
 /** With a storage the options are loaded from it and written back on every change. */
 export function createAppStore(storage?: OptionsStorage) {

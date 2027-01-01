@@ -50,6 +50,12 @@ export function headerFindings(bytes: Uint8Array): Finding[] {
   return [...sizeFindings(bytes.length, header.pageSize), ...limitFindings(bytes.length), ...protection];
 }
 
+/** Only an encrypted ACE file needs the password to be read; Jet passwords are no encryption. */
+export function isEncrypted(bytes: Uint8Array): boolean {
+  const header = readJetHeader(bytes);
+  return header.kind === "access" && header.engine === "ace" && header.protection?.encoded === true;
+}
+
 export function fileFacts(bytes: Uint8Array): FileFacts {
   const header = readJetHeader(bytes);
   const size = bytes.length;
