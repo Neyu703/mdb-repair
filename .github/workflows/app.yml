@@ -61,12 +61,17 @@ jobs:
         env:
           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
         run: |
+          # The runner is elevated, where WebView2 ignores the variable above; the machine policy still counts
+          $policy = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force | Out-Null
+          Set-ItemProperty $policy -Name '*' -Value $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS
           Start-Process out/mdb-repair-setup.exe -ArgumentList '/S' -Wait
           $exe = Get-ChildItem "$env:LOCALAPPDATA/MDB Repair" -Filter *.exe | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
           $app = Start-Process $exe.FullName -PassThru
           $env:DOWNLOADS = "$env:USERPROFILE\Downloads"
           node scripts/smoke-app.mjs smoke/shots
           $failed = $LASTEXITCODE
+          if ($failed) { Get-CimInstance Win32_Process -Filter "Name = 'msedgewebview2.exe'" | Select-Object -First 1 -ExpandProperty CommandLine }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
