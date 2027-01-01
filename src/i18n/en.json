@@ -281,6 +281,7 @@
   "password.hint": "The password stays in this browser tab and is not stored.",
   "worker.passwordNeeded": "The database is encrypted. Enter its password to check it.",
   "worker.passwordWrong": "This password does not open the database.",
+  "worker.encryptionUnsupported": "This database uses an encryption that cannot be read here, or it is damaged. The repair script reads it with Access itself.",
   "rescue.all": "Download all tables (ZIP)",
   "rescue.table": "Download rows (CSV)",
   "rescue.hint": "Readable rows only. Indexes, relationships, queries and forms are not included.",
