@@ -5,3 +5,4 @@ pub mod app;
 pub mod com;
 pub mod dao;
 pub mod object;
+pub mod repair;

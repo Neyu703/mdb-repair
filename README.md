@@ -98,17 +98,19 @@ If compiling is blocked, as on some company PCs, it carries on without the compi
 
 ## Rebuild program (`mdb-rebuild`)
 
-A small Windows program in Rust (`rust/cli/`) for files the Access engine can no longer open. It reads the damaged file itself, with the same core as the web page, and builds a new database from everything readable through DAO, the Access engine's interface. The original is only read.
+A Windows program in Rust (`rust/cli/`) that does what the script does. It compacts a copy with the Access engine (DAO) first, which keeps everything, and only if that fails builds a new database from what it can read itself, with the same core as the web page. Either way every row of the result is compared with the original. The original is only read.
 
 ```powershell
 .\mdb-rebuild-64.exe 'D:\Data\STOER2000.mdb' --target D:\Repaired
 ```
 
-Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office. `.accdb` needs Access or the "Microsoft Access Database Engine". Further options: `--password <word>` (also set on the new file), `--no-pause`, `--help`. Next to the result `<name>_rebuilt.log` lists rows per table and everything that differs.
+Started without arguments it lists the databases next to it; files and folders can also be dragged onto it. Options: `--check` (write only a log), `--rebuild` (do not compact), `--no-index`, `--target <folder>`, `--password <word>` (asked hidden when missing), `--no-pause`, `--help`. The result is `<name>_repaired` with a `.log` next to it. Exit code 0 means everything arrived, 2 that something is missing, 1 that it failed.
 
-Carried over: tables, rows, AutoNumbers, indexes (a key with duplicate values stays as a plain index), relationships, queries, linked tables, field properties (captions, defaults, validation rules, lookups) and the index `Id` on `STOERUNG`. Not carried over: forms, reports, macros and VBA. Attachments and multiple values become JSON text, some number types become Currency or text; the log names each.
+Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office. `.accdb` needs Access or the "Microsoft Access Database Engine".
 
-The program is built by the workflow "Rust" (artifact `mdb-rebuild`) and is not signed, so Windows SmartScreen asks on first start. Its writing is tested against a fake engine only; a real Access has not opened its files yet. `MDB_repair.cmd` stays the way to repair until that is proven.
+A rebuild carries over tables, rows, AutoNumbers, indexes (a key with duplicate values stays as a plain index), relationships, queries, linked tables, field properties and the index `Id` on `STOERUNG`. It cannot carry over forms, reports, macros and VBA and asks before going on without them. Attachments and multiple values become JSON text, some number types become Currency or text; the log names each.
+
+The program is built by the workflow "Rust" (artifact `mdb-rebuild`) and is not signed, so Windows SmartScreen asks on first start.
 
 ## Structure
 

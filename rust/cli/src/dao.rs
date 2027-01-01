@@ -81,6 +81,20 @@ struct Rows<O> {
     pending: usize,
 }
 
+fn connect(password: Option<&str>) -> String {
+    password.map_or_else(String::new, |password| format!(";pwd={password}"))
+}
+
+/// "Compact and repair" of Access: `target`, which must not exist, gets everything the engine can read.
+pub fn compact<O: Object>(engine: &O, source: &str, target: &str, password: Option<&str>) -> Result<(), String> {
+    let mut args = vec![str(source), str(target)];
+    if password.is_some() {
+        // Collation and options stay as they are; the fifth argument opens the source
+        args.extend([Var::Missing, Var::Missing, str(&connect(password))]);
+    }
+    engine.call("CompactDatabase", &args).map(drop)
+}
+
 pub struct Dao<O> {
     workspace: O,
     database: O,
@@ -92,6 +106,18 @@ impl<O: Object> Dao<O> {
     pub fn create(engine: &O, path: &str, ace: bool) -> Result<Self, String> {
         let version = if ace { VERSION_ACE } else { VERSION_JET4 };
         let database = engine.make("CreateDatabase", &[str(path), str(LANGUAGE_GENERAL), Var::I4(version)])?;
+        let workspace = engine.object("Workspaces", &[Var::I4(0)])?;
+        Ok(Self {
+            workspace,
+            database,
+            rows: None,
+        })
+    }
+
+    /// Opens an existing file exclusively, to finish what compacting does not do.
+    pub fn open(engine: &O, path: &str, password: Option<&str>) -> Result<Self, String> {
+        let args = [str(path), Var::Bool(true), Var::Bool(false), str(&connect(password))];
+        let database = engine.make("OpenDatabase", &args)?;
         let workspace = engine.object("Workspaces", &[Var::I4(0)])?;
         Ok(Self {
             workspace,

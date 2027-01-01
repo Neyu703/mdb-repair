@@ -274,7 +274,7 @@ fn create_index(target: &mut dyn Target, table: &str, index: &Index, warnings: &
 }
 
 /// The incident program expects the index "Id" on STOERUNG.ID.
-fn incident_index(table: &Table, indexes: &[Index]) -> Option<Index> {
+pub fn incident_index(table: &Table, indexes: &[Index]) -> Option<Index> {
     let column = table.columns.iter().find(|c| c.name.eq_ignore_ascii_case("ID"))?;
     let missing = table.name.eq_ignore_ascii_case("STOERUNG")
         && !indexes.iter().any(|index| index.name.eq_ignore_ascii_case("Id"));
@@ -318,10 +318,11 @@ pub(crate) fn unlinked(mut names: Vec<String>, links: &[LinkedTable]) -> Option<
     (!names.is_empty()).then(|| format!("linked tables not carried over: {}", names.join(", ")))
 }
 
-/// `progress` is called with the number of finished tables, the total and the next name.
+/// `incident` adds the index the incident program expects. `progress` is called with the number of finished tables, the total and the next name.
 pub fn rebuild(
     database: &mut Database,
     target: &mut dyn Target,
+    incident: bool,
     mut progress: impl FnMut(usize, usize, &str),
 ) -> Report {
     let mut report = Report::default();
@@ -346,7 +347,7 @@ pub fn rebuild(
         if result.error.is_none() {
             created.insert(name.to_lowercase());
             let mut own = Database::indexes(&table);
-            own.extend(incident_index(&table, &own));
+            own.extend(incident_index(&table, &own).filter(|_| incident));
             indexes.push((name.clone(), own));
             properties.push((name.clone(), settings(&table)));
         }

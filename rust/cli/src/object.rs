@@ -4,6 +4,8 @@
 pub enum Var<O> {
     Empty,
     Null,
+    /// An optional argument that is left out.
+    Missing,
     Bool(bool),
     I4(i32),
     R4(f32),

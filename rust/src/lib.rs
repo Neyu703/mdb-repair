@@ -11,5 +11,6 @@ pub mod rebuild;
 #[cfg(test)]
 mod tests;
 pub mod text;
+pub mod verify;
 #[cfg(target_arch = "wasm32")]
 mod wasm;

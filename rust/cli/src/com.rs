@@ -7,15 +7,19 @@ use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
 use windows::core::{BSTR, GUID, HRESULT, PCWSTR};
-use windows::Win32::Foundation::{DISP_E_EXCEPTION, VARIANT_BOOL};
+use windows::Win32::Foundation::{DISP_E_EXCEPTION, DISP_E_PARAMNOTFOUND, VARIANT_BOOL};
+use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::{
     CLSIDFromProgID, CoCreateInstance, CoInitializeEx, IDispatch, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CY,
     DISPATCH_FLAGS, DISPATCH_METHOD, DISPATCH_PROPERTYGET, DISPATCH_PROPERTYPUT, DISPPARAMS, EXCEPINFO,
 };
+use windows::Win32::System::Console::{
+    GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_ECHO_INPUT, STD_INPUT_HANDLE,
+};
 use windows::Win32::System::Ole::{SafeArrayAccessData, SafeArrayCreateVector, SafeArrayUnaccessData};
 use windows::Win32::System::Variant::{
-    VariantClear, VARENUM, VARIANT, VT_ARRAY, VT_BOOL, VT_BSTR, VT_CY, VT_DATE, VT_DISPATCH, VT_EMPTY, VT_I2, VT_I4,
-    VT_NULL, VT_R4, VT_R8, VT_UI1,
+    VariantClear, VARENUM, VARIANT, VT_ARRAY, VT_BOOL, VT_BSTR, VT_CY, VT_DATE, VT_DISPATCH, VT_EMPTY, VT_ERROR, VT_I2,
+    VT_I4, VT_NULL, VT_R4, VT_R8, VT_UI1,
 };
 
 use crate::object::{Object, Var};
@@ -44,6 +48,35 @@ pub fn create(program_id: &str) -> Result<ComObject, String> {
         let dispatch = CoCreateInstance(&class, None, CLSCTX_INPROC_SERVER).map_err(|error| message(&error))?;
         Ok(ComObject::new(dispatch))
     }
+}
+
+/// Bytes free for the user in the folder, if Windows tells.
+pub fn free_space(folder: &str) -> Option<u64> {
+    let wide: Vec<u16> = folder.encode_utf16().chain([0]).collect();
+    let mut free = 0;
+    // SAFETY: a terminated path and one place for the answer
+    unsafe { GetDiskFreeSpaceExW(PCWSTR(wide.as_ptr()), Some(&mut free), None, None) }.ok()?;
+    Some(free)
+}
+
+/// A line from the console without showing what is typed.
+pub fn hidden_line() -> String {
+    let mut line = String::new();
+    // SAFETY: the mode of the own console is read and put back
+    unsafe {
+        let console = GetStdHandle(STD_INPUT_HANDLE).ok();
+        let mut mode = Default::default();
+        let quiet = console.filter(|console| GetConsoleMode(*console, &mut mode).is_ok());
+        if let Some(console) = quiet {
+            let _ = SetConsoleMode(console, mode & !ENABLE_ECHO_INPUT);
+        }
+        let _ = std::io::stdin().read_line(&mut line);
+        if let Some(console) = quiet {
+            let _ = SetConsoleMode(console, mode);
+            println!();
+        }
+    }
+    line.trim_end_matches(['\r', '\n']).to_owned()
 }
 
 /// The array handed to the called object. It is cleared exactly as the object leaves it.
@@ -89,6 +122,10 @@ fn owned(value: &Var<ComObject>) -> Result<Owned, String> {
         let kind: VARENUM = match value {
             Var::Empty => VT_EMPTY,
             Var::Null => VT_NULL,
+            Var::Missing => {
+                inner.Anonymous.scode = DISP_E_PARAMNOTFOUND.0;
+                VT_ERROR
+            }
             Var::Bool(v) => {
                 inner.Anonymous.boolVal = VARIANT_BOOL(if *v { -1 } else { 0 });
                 VT_BOOL
@@ -287,6 +324,7 @@ mod tests {
             match self.0 {
                 Var::Empty => write!(f, "Empty"),
                 Var::Null => write!(f, "Null"),
+                Var::Missing => write!(f, "Missing"),
                 Var::Bool(v) => write!(f, "{v}"),
                 Var::I4(v) => write!(f, "{v}"),
                 Var::R4(v) => write!(f, "{v}f"),

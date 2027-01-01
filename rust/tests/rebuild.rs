@@ -91,7 +91,7 @@ fn run(bytes: Vec<u8>, refuse: &[&'static str]) -> (Recorder, Report) {
         refuse: refuse.to_vec(),
         ..Recorder::default()
     };
-    let report = rebuild(&mut database, &mut target, |_, _, _| {});
+    let report = rebuild(&mut database, &mut target, true, |_, _, _| {});
     (target, report)
 }
 
@@ -219,7 +219,7 @@ fn lists_a_table_without_a_definition_as_missing() {
     let missing = damaged_copies(2)
         .filter_map(|bytes| Database::open(bytes, None).ok())
         .any(|mut database| {
-            let report = rebuild(&mut database, &mut Recorder::default(), |_, _, _| {});
+            let report = rebuild(&mut database, &mut Recorder::default(), true, |_, _, _| {});
             report.tables.iter().any(|t| t.error.is_some()) && !report.complete()
         });
     assert!(missing);
@@ -312,4 +312,21 @@ fn counts_a_missing_link_as_a_loss() {
         ..Report::default()
     };
     assert!(!report.complete());
+}
+
+#[test]
+fn compares_two_databases_row_by_row() {
+    use mdb_core::verify::{differences, row_count};
+
+    let open = |bytes: Vec<u8>| Database::open(bytes, None).expect("open");
+    let mut original = open(fixture("cases.mdb"));
+    assert!(differences(&mut original, &mut open(fixture("cases.mdb"))).is_empty());
+    assert_eq!(row_count(&mut original, "KEYS"), 3);
+    assert_eq!(row_count(&mut original, "NOPE"), 0);
+    // Another database has none of the tables
+    let lost = differences(&mut original, &mut open(fixture("sample.mdb")));
+    assert!(lost.iter().any(|d| d.table == "KEYS" && d.missing == 3 && d.added == 0));
+    let mut empty = open(fixture("sample.mdb"));
+    let gained = differences(&mut empty, &mut original);
+    assert!(gained.iter().all(|d| d.missing > 0));
 }
