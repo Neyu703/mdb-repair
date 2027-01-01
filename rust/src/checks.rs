@@ -668,3 +668,12 @@ pub fn check_incident(tables: &[Table]) -> (&'static str, Option<Finding>) {
 pub fn check_header(bytes: &[u8], size: usize) -> Vec<Finding> {
     header::findings(bytes, size)
 }
+
+/// Tables that live in another file or on a server; they hold no data of their own.
+pub fn linked_tables(database: &mut Database) -> Vec<String> {
+    let all = read_objects(database).unwrap_or_default();
+    all.into_iter()
+        .filter(|object| object.kind == LINK || object.kind == ODBC_LINK)
+        .map(|object| object.name)
+        .collect()
+}

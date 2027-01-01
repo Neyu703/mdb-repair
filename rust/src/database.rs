@@ -4,9 +4,10 @@
 use std::io::Cursor;
 
 use jetdb::{
-    calculated_column_types, encoding::decode_text, find_row, read_catalog, read_complex_column, read_table_def,
-    CatalogEntry, ColumnType, ComplexColumn, ComplexKind, ComplexValues, FileError, ObjectType, PageReader,
-    RowPosition, TableDef, TableRows, Value,
+    calculated_column_types, encoding::decode_text, find_row, index_flags, index_type, query_to_sql, read_catalog,
+    read_complex_column, read_queries_in, read_relationships_in, read_table_def, CatalogEntry, ColumnType,
+    ComplexColumn, ComplexKind, ComplexValues, FileError, IndexColumnOrder, ObjectType, PageReader, RowPosition,
+    TableDef, TableRows, Value,
 };
 use serde_json::json;
 
@@ -17,11 +18,19 @@ const SYSTEM_FLAGS: u32 = 0x8000_0002;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
+    Boolean,
     Byte,
     Integer,
     Long,
     BigInt,
+    Money,
+    Numeric,
+    Float,
+    Double,
     DateTime,
+    DateTimeExtended,
+    Binary,
+    Guid,
     Text,
     Memo,
     Ole,
@@ -48,7 +57,37 @@ pub struct Column {
     pub kind: Kind,
     /// Bytes, as stored.
     pub size: u16,
+    /// As Access shows it: characters for text, bytes otherwise.
+    pub length: u16,
     pub auto_number: bool,
+    /// Digits and decimal places of a Numeric column.
+    pub precision: u8,
+    pub scale: u8,
+}
+
+pub struct Index {
+    pub name: String,
+    pub primary: bool,
+    pub unique: bool,
+    pub ignore_nulls: bool,
+    /// Column name and whether it sorts descending.
+    pub columns: Vec<(String, bool)>,
+}
+
+pub struct Relation {
+    pub name: String,
+    /// The referenced table and the one that holds the foreign key.
+    pub table: String,
+    pub foreign_table: String,
+    /// The same bits as `Relation.Attributes` in DAO.
+    pub attributes: u32,
+    /// Column of `table` and the column of `foreign_table` that points to it.
+    pub fields: Vec<(String, String)>,
+}
+
+pub struct Query {
+    pub name: String,
+    pub sql: String,
 }
 
 pub struct Table {
@@ -144,11 +183,21 @@ pub(crate) fn complex_cell(values: Result<ComplexValues, FileError>, number: i32
 pub struct Database {
     reader: PageReader,
     catalog: Vec<CatalogEntry>,
+    /// Access 2007 or newer format (.accdb).
+    pub ace: bool,
 }
 
 pub(crate) fn kind(column: ColumnType) -> Kind {
     match column {
+        ColumnType::Boolean => Kind::Boolean,
         ColumnType::Byte => Kind::Byte,
+        ColumnType::Money => Kind::Money,
+        ColumnType::Numeric => Kind::Numeric,
+        ColumnType::Float => Kind::Float,
+        ColumnType::Double => Kind::Double,
+        ColumnType::DateTimeExtended => Kind::DateTimeExtended,
+        ColumnType::Binary => Kind::Binary,
+        ColumnType::Guid => Kind::Guid,
         ColumnType::Int => Kind::Integer,
         ColumnType::Long => Kind::Long,
         ColumnType::BigInt => Kind::BigInt,
@@ -182,6 +231,8 @@ pub(crate) fn cell(value: Value) -> Cell {
 impl Database {
     /// Fails when the file is no readable Access database.
     pub fn open(bytes: Vec<u8>, password: Option<&str>) -> Result<Self, ReadError> {
+        // Byte 0x14 of the header is the engine version; 2 is the first ACE one
+        let ace = bytes.get(0x14).is_some_and(|version| *version >= 2);
         let mut reader = PageReader::open_reader_with_password(Cursor::new(bytes), password)?;
         let catalog = read_catalog(&mut reader)?;
         if catalog.is_empty() {
@@ -190,7 +241,7 @@ impl Database {
                 message: "the object catalog is empty".into(),
             });
         }
-        Ok(Self { reader, catalog })
+        Ok(Self { reader, catalog, ace })
     }
 
     fn tables(&self) -> impl Iterator<Item = &CatalogEntry> {
@@ -244,7 +295,10 @@ impl Database {
                 name: c.name.clone(),
                 kind: kind(c.col_type),
                 size: c.col_size,
+                length: definition.shown_size(c),
                 auto_number: c.is_auto_number(),
+                precision: c.precision,
+                scale: c.scale,
             });
             shown.push(index);
             complex.push(values);
@@ -257,6 +311,59 @@ impl Database {
             order: shown,
             complex,
         })
+    }
+
+    /// The indexes of a table without those that only belong to a relationship, which creates them itself.
+    pub fn indexes(table: &Table) -> Vec<Index> {
+        table
+            .definition
+            .indexes
+            .iter()
+            .filter(|index| index.index_type != index_type::FOREIGN_KEY)
+            .map(|index| Index {
+                name: index.name.clone(),
+                primary: index.index_type == index_type::PRIMARY,
+                unique: index.flags & index_flags::UNIQUE != 0,
+                ignore_nulls: index.flags & index_flags::IGNORE_NULLS != 0,
+                columns: index
+                    .columns
+                    .iter()
+                    .filter_map(|key| {
+                        let column = table.definition.columns.iter().find(|c| c.col_num == key.col_num)?;
+                        let descending = matches!(key.order, IndexColumnOrder::Descending);
+                        Some((column.name.clone(), descending))
+                    })
+                    .collect(),
+            })
+            .collect()
+    }
+
+    /// Empty when the system table that holds them cannot be read.
+    pub fn relations(&mut self) -> Vec<Relation> {
+        read_relationships_in(&mut self.reader, &self.catalog)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|r| Relation {
+                name: r.name,
+                table: r.to_table,
+                foreign_table: r.from_table,
+                attributes: r.flags,
+                fields: r.columns.into_iter().map(|c| (c.to_column, c.from_column)).collect(),
+            })
+            .collect()
+    }
+
+    /// The saved queries of the user. Empty when they cannot be read.
+    pub fn queries(&mut self) -> Vec<Query> {
+        read_queries_in(&mut self.reader, &self.catalog)
+            .unwrap_or_default()
+            .iter()
+            .filter(|query| !query.name.starts_with('~'))
+            .map(|query| Query {
+                name: query.name.clone(),
+                sql: query_to_sql(query),
+            })
+            .collect()
     }
 
     /// Hands every readable row to `visit`, together with the indexes of the columns whose value is there but

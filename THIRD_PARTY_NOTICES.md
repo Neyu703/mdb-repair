@@ -92,6 +92,10 @@ The check engine in `site/assets/*.wasm` is built from `rust/` and contains the 
 | zmij | 1.0.23 | MIT |
 | zopfli | 0.8.4 | Apache-2.0 |
 
+## Compiled into `mdb-rebuild`
+
+The Windows program built from `rust/cli/` contains the crates of the table above (without the WebAssembly bindings) and the `windows` crates by Microsoft (MIT OR Apache-2.0).
+
 ## License texts
 
 ### @fontsource/ibm-plex-mono 5.3.2

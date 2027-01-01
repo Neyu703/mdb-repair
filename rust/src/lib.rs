@@ -7,6 +7,7 @@ pub mod errors;
 pub mod export;
 pub mod header;
 pub mod message;
+pub mod rebuild;
 #[cfg(test)]
 mod tests;
 pub mod text;

@@ -13,6 +13,7 @@ use crate::errors::explain;
 use crate::export::{base_name, date, float, unique_name};
 use crate::header;
 use crate::message::{quoted, sorted};
+use crate::rebuild::{currency, field_type, value, FieldType, Value as Stored};
 
 fn named(name: &str, columns: &[&str]) -> Table {
     let columns = columns.iter().map(|c| (*c).to_owned()).collect();
@@ -261,4 +262,61 @@ fn server_tables_and_relationships_are_reported() {
 #[test]
 fn no_date_prints_nothing() {
     assert_eq!(date(f64::MAX), "");
+}
+
+#[test]
+fn turns_decimal_text_into_ten_thousandths() {
+    assert_eq!(currency("12.5"), Some(125_000));
+    assert_eq!(currency("-0.0001"), Some(-1));
+    assert_eq!(currency("7.100000"), Some(71_000));
+    for bad in [
+        "1.00001",
+        "",
+        "a",
+        "1.a",
+        "--1",
+        "+1",
+        "99999999999999999999",
+        "922337203685478",
+    ] {
+        assert_eq!(currency(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn chooses_the_new_column_type() {
+    let of = |kind, precision, scale| field_type(kind, 600, precision, scale).0;
+    assert_eq!(of(Kind::Numeric, 18, 4), FieldType::Currency);
+    assert_eq!(of(Kind::Numeric, 18, 0), FieldType::Text(50));
+    assert_eq!(of(Kind::Numeric, 10, 6), FieldType::Text(50));
+    assert_eq!(of(Kind::Text, 0, 0), FieldType::Text(255));
+    assert_eq!(of(Kind::Binary, 0, 0), FieldType::Binary(510));
+    assert_eq!(of(Kind::Money, 0, 0), FieldType::Currency);
+    assert_eq!(of(Kind::DateTimeExtended, 0, 0), FieldType::Text(50));
+    assert_eq!(of(Kind::Other, 0, 0), FieldType::LongBinary);
+}
+
+#[test]
+fn drops_only_values_the_new_column_cannot_hold() {
+    assert_eq!(kind(ColumnType::DateTimeExtended), Kind::DateTimeExtended);
+    assert_eq!(
+        value(Cell::Binary(vec![1]), FieldType::LongBinary),
+        Some(Stored::Binary(vec![1]))
+    );
+    assert_eq!(value(Cell::Null, FieldType::Boolean), Some(Stored::Boolean(false)));
+    assert_eq!(
+        value(Cell::Integer(300), FieldType::Integer),
+        Some(Stored::Integer(300))
+    );
+    assert_eq!(value(Cell::Integer(1 << 40), FieldType::Long), None);
+    assert_eq!(
+        value(Cell::Integer(5), FieldType::Text(20)),
+        Some(Stored::Text("5".into()))
+    );
+    assert_eq!(value(Cell::Float(f32::NAN), FieldType::Single), None);
+    assert_eq!(value(Cell::Double(2.0), FieldType::Double), Some(Stored::Double(2.0)));
+    assert_eq!(value(Cell::DateTime(3e6), FieldType::Date), None);
+    assert_eq!(value(Cell::Text("long".into()), FieldType::Text(3)), None);
+    assert_eq!(value(Cell::Binary(vec![0; 3]), FieldType::Binary(2)), None);
+    assert_eq!(value(Cell::Text("x".into()), FieldType::Long), None);
 }
