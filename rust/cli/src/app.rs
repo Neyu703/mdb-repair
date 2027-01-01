@@ -144,6 +144,11 @@ pub fn precheck(start: &[u8], size: u64) -> Result<Vec<String>, String> {
     Ok(warnings)
 }
 
+/// Whether the header names the .accdb format.
+pub fn is_ace(start: &[u8]) -> bool {
+    start.get(4..19) == Some(b"Standard ACE DB")
+}
+
 /// Whether the file may only be repaired with a password that was not given, or wrongly.
 pub fn locked(bytes: &[u8], password: Option<&str>) -> bool {
     if database_password(bytes).is_some_and(|real| password != Some(real.as_str())) {

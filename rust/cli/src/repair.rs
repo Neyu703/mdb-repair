@@ -161,6 +161,49 @@ fn try_rebuild<O: Object>(
     Ok(incomplete || !different.is_empty())
 }
 
+/// The own reader cannot open the file, but the engine may: compacting is all that can be done, and
+/// without the original's rows the result cannot be compared.
+fn unread<O: Object>(engine: &O, job: &Job, why: &str, log: &mut dyn FnMut(String)) -> Result<u8, String> {
+    let failed = |more: String| format!("cannot read the file: {why}; {more}");
+    if job.settings.rebuild {
+        return Err(failed("so it cannot be rebuilt".into()));
+    }
+    let extension = if app::is_ace(&job.source) { "accdb" } else { "mdb" };
+    let copy = job.work.join(format!("source.{extension}"));
+    fs::write(&copy, &job.source).map_err(|error| io("cannot make a work copy", error))?;
+    let compacted = job.work.join(format!("compacted.{extension}"));
+    compact(engine, text(&copy)?, text(&compacted)?, job.password)
+        .map_err(|error| failed(format!("the Access engine cannot compact it either: {error}")))?;
+    match open_result(&compacted, job.password) {
+        Ok((mut result, protected)) => {
+            let dropped = row_count(&mut result, COMPACT_ERRORS);
+            if dropped > 0 {
+                log(format!("! the table {COMPACT_ERRORS} names {dropped} damaged records"));
+            }
+            if let Some(password) = job.password.filter(|_| !protected) {
+                Dao::open(engine, text(&compacted)?, None)?.close(Some(password))?;
+            }
+        }
+        Err(error) => log(format!("! {error}")),
+    }
+    log(format!(
+        "! the original cannot be read ({why}), so the rows are not compared: check the result in Access"
+    ));
+    deliver(job, &compacted, log)?;
+    Ok(2)
+}
+
+fn deliver(job: &Job, result: &Path, log: &mut dyn FnMut(String)) -> Result<(), String> {
+    if job.settings.check {
+        log("check only: nothing was written".into());
+    } else {
+        // Copying across drives works where renaming does not
+        fs::copy(result, job.target).map_err(|error| io("cannot write the result", error))?;
+        log(format!("result: {}", job.target.display()));
+    }
+    Ok(())
+}
+
 /// Repairs one database and returns the exit code: 0 = everything arrived, 2 = something is missing.
 /// `confirm` is asked before a rebuild that loses objects; `log` hears every line of the run.
 pub fn repair<O: Object>(
@@ -172,8 +215,10 @@ pub fn repair<O: Object>(
     if app::locked(&job.source, job.password) {
         return Err("the database has a password and it was not given".into());
     }
-    let mut original = Database::open(job.source.clone(), job.password)
-        .map_err(|error| format!("cannot read the file: {}", error.message))?;
+    let mut original = match Database::open(job.source.clone(), job.password) {
+        Ok(original) => original,
+        Err(error) => return unread(engine, job, &error.message, log),
+    };
     let extension = if original.ace { "accdb" } else { "mdb" };
     // A copy, so that the original is never handed to the engine
     let copy = job.work.join(format!("source.{extension}"));
@@ -209,12 +254,6 @@ pub fn repair<O: Object>(
             (rebuilt, if incomplete || objects_lost { 2 } else { 0 })
         }
     };
-    if job.settings.check {
-        log("check only: nothing was written".into());
-    } else {
-        // Copying across drives works where renaming does not
-        fs::copy(&path, job.target).map_err(|error| io("cannot write the result", error))?;
-        log(format!("result: {}", job.target.display()));
-    }
+    deliver(job, &path, log)?;
     Ok(code)
 }

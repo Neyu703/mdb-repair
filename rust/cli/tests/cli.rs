@@ -642,8 +642,9 @@ fn keeps_the_password() {
 
     let (code, _, _) = fix_with("pw4", open.clone(), locked, None, "", "out.mdb");
     assert!(code.expect_err("locked").contains("result cannot be read"));
-    let (code, _, _) = fix_with("pw5", vec![0; 10], open.clone(), None, "", "out.mdb");
-    assert!(code.expect_err("no database").contains("cannot read the file"));
+    // A source only the engine can open is compacted, but counts as incomplete
+    let (code, log, _) = fix_with("pw5", vec![0; 10], open.clone(), None, "", "out.mdb");
+    assert_eq!(code, Ok(2), "{log}");
     let (code, _, _) = fix_with("pw6", open.clone(), open, None, "", "missing/out.mdb");
     assert!(code.expect_err("no folder").contains("cannot write the result"));
 }
@@ -687,4 +688,51 @@ fn counts_a_snapshot_of_an_open_database_as_incomplete() {
     let (warning, code) = mdb_rebuild::app::lock_state(false);
     assert!(warning.contains("snapshot"));
     assert_eq!(code, 2);
+}
+
+#[test]
+fn lets_the_engine_compact_a_file_the_reader_cannot_open() {
+    let folder = scratch("unread");
+    // Only the header page: the reader finds no catalog
+    let source = fixture("sample.mdb")[..4096].to_vec();
+    assert!(Database::open(source.clone(), None).is_err());
+    let target = folder.join("out.mdb");
+    let run = |refuse: &'static str, settings: Settings| {
+        let engine = Fake::new(refuse);
+        *engine.writes.borrow_mut() = fixture("sample.mdb");
+        let mut log = Vec::new();
+        let job = Job {
+            source: source.clone(),
+            password: None,
+            work: &folder,
+            target: &target,
+            settings,
+        };
+        let code = repair(&engine, &job, &mut |_| false, &mut |line| log.push(line));
+        (code, log.join("\n"))
+    };
+
+    let check = Settings {
+        check: true,
+        ..Settings::default()
+    };
+    let (code, log) = run("", check);
+    assert_eq!(code, Ok(2), "{log}");
+    assert!(!target.exists());
+
+    let (code, log) = run("", Settings::default());
+    assert_eq!(code, Ok(2), "{log}");
+    assert!(log.contains("the rows are not compared"), "{log}");
+    assert!(target.exists());
+
+    let (code, _) = run("CompactDatabase", Settings::default());
+    assert!(code.expect_err("refused").contains("cannot compact it either"));
+
+    let rebuild = Settings {
+        rebuild: true,
+        ..Settings::default()
+    };
+    let (code, _) = run("", rebuild);
+    assert!(code.expect_err("no rebuild").contains("cannot be rebuilt"));
+    fs::remove_dir_all(folder).expect("clean up");
 }

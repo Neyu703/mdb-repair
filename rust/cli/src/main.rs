@@ -88,7 +88,6 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
     use std::fs;
     use std::os::windows::fs::OpenOptionsExt;
 
-    use mdb_core::database::Database;
     use mdb_rebuild::com;
     use mdb_rebuild::repair::{repair, Job};
 
@@ -115,9 +114,7 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
         }
         password = Some(typed);
     }
-    let ace = Database::open(bytes.clone(), password.as_deref())
-        .map_err(|error| format!("cannot read the file: {}", error.message))?
-        .ace;
+    let ace = app::is_ace(&bytes);
     // DAO.DBEngine.36 comes with 32-bit Windows and only handles .mdb
     let engines: &[&str] = if ace {
         &["DAO.DBEngine.120"]
