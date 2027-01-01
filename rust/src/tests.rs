@@ -400,12 +400,13 @@ fn never_asks_the_engine_for_an_odbc_link() {
 
     let mut target = Links(0);
     let mut report = Report::default();
-    for connect in ["DSN=missing", "odbc;DSN=missing"] {
+    for connect in ["DSN=missing;UID=me;PWD=secret;Password = other", "odbc;DSN=missing"] {
         let link = linked_table("SERVER", connect, "", "dbo.T", true).expect("link");
         link_again(&mut target, &link, &mut report);
     }
     assert_eq!(target.0, 0);
     assert!(report.unlinked && report.warnings[0].contains("ODBC table SERVER (dbo.T)"));
+    assert!(report.warnings[0].ends_with("link it in Access with ODBC;DSN=missing;UID=me"));
     // A file link is created as before
     let file = linked_table("A", "", "d.mdb", "A", false).expect("link");
     link_again(&mut target, &file, &mut report);

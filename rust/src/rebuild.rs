@@ -311,13 +311,25 @@ fn settings(table: &Table) -> Vec<(Option<String>, Property)> {
     settings
 }
 
+/// A connect string as it may go into a log.
+fn without_password(connect: &str) -> String {
+    let secret = |part: &&str| {
+        let key = part.split('=').next().unwrap_or_default().trim();
+        key.eq_ignore_ascii_case("PWD") || key.eq_ignore_ascii_case("Password")
+    };
+    let kept: Vec<&str> = connect.split(';').filter(|part| !secret(part)).collect();
+    kept.join(";")
+}
+
 /// Creating an ODBC link contacts the server, and without a working data source the driver asks in a dialog.
 /// So those are only named.
 pub(crate) fn link_again(target: &mut dyn Target, link: &LinkedTable, report: &mut Report) {
     let problem = if link.connect.to_ascii_uppercase().starts_with("ODBC;") {
         format!(
-            "ODBC table {} ({}) is not linked again, that could open a dialog: link it in Access",
-            link.name, link.source
+            "ODBC table {} ({}) is not linked again, that could open a dialog: link it in Access with {}",
+            link.name,
+            link.source,
+            without_password(&link.connect)
         )
     } else if let Err(error) = target.link_table(link) {
         format!(
