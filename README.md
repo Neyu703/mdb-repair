@@ -56,6 +56,20 @@ Nothing when compacting works. A rebuild carries over tables, rows, AutoNumbers,
 - Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office.
 - `.accdb` needs Access or the free "Microsoft Access Database Engine".
 
+## Desktop app
+
+`src-tauri/` wraps the built page (`site/`, the same Rust core) in a Windows app (Tauri) that installs for the current user. The workflow "App" builds the installer (artifact `mdb-repair-setup`); it is released only by a run by hand with "publish". At start the app asks the release `app-updates` for a newer version and offers to install it; offline it stays quiet. Locally: `pnpm build`, then `pnpm tauri dev`.
+
+Updates need a signing key that only the owner creates, once, in PowerShell 5.1 without administrator rights. Keep the key file and its password safe: installed apps accept no update signed with another key.
+
+```powershell
+$key = "$env:USERPROFILE\.tauri\mdb-repair.key"
+pnpm dlx '@tauri-apps/cli@2.13.1' signer generate -w $key
+gh secret set TAURI_SIGNING_PRIVATE_KEY -R Neyu703/mdb-repair --body (Get-Content -Raw $key).Trim()
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R Neyu703/mdb-repair
+gh variable set TAURI_UPDATER_PUBKEY -R Neyu703/mdb-repair --body (Get-Content -Raw "$key.pub").Trim()
+```
+
 ## Structure
 
 `rust/` is the core (check engine, rebuild, row comparison), `rust/cli/` the repair program `mdb-rebuild`. The workflow "Rust" builds both bitnesses and releases them on every change on `develop`; its tests use a stand-in for the Access engine, so the writing itself has to be tried on a machine with Access.

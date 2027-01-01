@@ -290,5 +290,11 @@
   "rescue.failed": "Der Export hat nicht geklappt. Prüfe die Datei erneut.",
   "rescue.rows": "{{name}}: {{rows}} von {{total}} Zeilen exportiert.",
   "rescue.damaged": "Unlesbare Werte sind leer in: {{columns}}.",
-  "rescue.unreadable": "{{name}}: nicht lesbar, keine Datei."
+  "rescue.unreadable": "{{name}}: nicht lesbar, keine Datei.",
+  "update.available": "Version {{version}} ist verfügbar.",
+  "update.installing": "Version {{version}} wird installiert …",
+  "update.failed": "Version {{version}} konnte nicht installiert werden.",
+  "update.install": "Installieren und neu starten",
+  "update.retry": "Erneut versuchen",
+  "update.later": "Später"
 }

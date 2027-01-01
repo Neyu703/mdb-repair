@@ -17,6 +17,9 @@
         "@fontsource/ibm-plex-mono": "5.3.2",
         "@fontsource/ibm-plex-sans": "5.3.1",
         "@reduxjs/toolkit": "2.16.0",
+        "@tauri-apps/api": "2.13.0",
+        "@tauri-apps/plugin-process": "2.4.0",
+        "@tauri-apps/plugin-updater": "2.14.1",
         "i18next": "27.2.16",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -26,6 +29,7 @@
     },
     "devDependencies": {
         "@neyu703/react-lib": "github:Neyu703/React-Lib#06be05277e1706c4be0099b7429213913f30217a",
+        "@tauri-apps/cli": "2.13.1",
         "@testing-library/dom": "10.4.2",
         "@testing-library/jest-dom": "7.0.1",
         "@testing-library/react": "16.3.3",

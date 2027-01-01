@@ -290,5 +290,11 @@
   "rescue.failed": "The export did not work. Check the file again.",
   "rescue.rows": "{{name}}: {{rows}} of {{total}} rows exported.",
   "rescue.damaged": "Values that cannot be read are empty in: {{columns}}.",
-  "rescue.unreadable": "{{name}}: not readable, no file."
+  "rescue.unreadable": "{{name}}: not readable, no file.",
+  "update.available": "Version {{version}} is available.",
+  "update.installing": "Installing version {{version}} …",
+  "update.failed": "Version {{version}} could not be installed.",
+  "update.install": "Install and restart",
+  "update.retry": "Try again",
+  "update.later": "Later"
 }

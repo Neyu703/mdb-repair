@@ -1,0 +1,89 @@
+name: App
+
+# Builds the Windows installer around the committed site/. A run by hand with "publish" releases it; the app
+# updates itself only once the owner has added the signing key (see README, "Desktop app").
+on:
+  push:
+    branches: [develop]
+    paths: ["src-tauri/**", "site/**", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["src-tauri/**", "site/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Release this installer to users
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: cargo test --locked
+        working-directory: src-tauri
+
+      - name: Build the installer
+        shell: pwsh
+        env:
+          PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $config = @{ version = $env:VERSION }
+          if ($env:PUBKEY -and $env:TAURI_SIGNING_PRIVATE_KEY) {
+            $config.bundle = @{ createUpdaterArtifacts = $true }
+            $config.plugins = @{ updater = @{ pubkey = $env:PUBKEY } }
+          }
+          $config | ConvertTo-Json -Depth 4 | Set-Content build.conf.json
+          corepack pnpm dlx '@tauri-apps/cli@2.13.1' build --config build.conf.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          mkdir out
+          $bundle = 'src-tauri/target/release/bundle/nsis'
+          Copy-Item "$bundle/*-setup.exe" out/mdb-repair-setup.exe
+          if (Test-Path "$bundle/*-setup.exe.sig") { Copy-Item "$bundle/*-setup.exe.sig" out/mdb-repair-setup.exe.sig }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mdb-repair-setup
+          path: out
+
+  release:
+    needs: windows
+    if: inputs.publish && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name mdb-repair-setup
+
+      # Never marked latest: the page links the repair program of the latest release
+      - run: >-
+          gh release create "app-v$VERSION" mdb-repair-setup.exe --target "$GITHUB_SHA" --latest=false
+          --title "MDB Repair app $VERSION" --notes "Windows app of the check page. Not signed with a
+          Windows certificate, so Windows asks on first start."
+
+      # Installed apps read the feed from the fixed release "app-updates"
+      - name: Publish the update feed
+        run: |
+          if [ ! -f mdb-repair-setup.exe.sig ]; then
+            echo "No signing key: released without an update feed"
+            exit 0
+          fi
+          jq -n --arg version "$VERSION" --rawfile signature mdb-repair-setup.exe.sig \
+            --arg url "https://github.com/$GH_REPO/releases/download/app-v$VERSION/mdb-repair-setup.exe" \
+            '{version: $version, platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > latest.json
+          gh release view app-updates >/dev/null 2>&1 || gh release create app-updates --latest=false \
+            --title "Update feed of the app" --notes "Read by installed apps; do not delete."
+          gh release upload app-updates latest.json --clobber

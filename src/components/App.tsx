@@ -5,6 +5,7 @@ import { i18nController } from "../i18n";
 import { DiagnosisPanel } from "./DiagnosisPanel";
 import { Procedure } from "./Procedure";
 import { RepairPanel } from "./RepairPanel";
+import { UpdateBanner } from "./UpdateBanner";
 import styles from "./App.module.scss";
 
 export const REPOSITORY_URL = "https://github.com/Neyu703/mdb-repair";
@@ -13,6 +14,7 @@ export function App({ createWorker }: { createWorker?: () => Worker }): JSX.Elem
   const { t } = useTranslation();
   return (
     <main className={`container ${styles.page}`}>
+      <UpdateBanner />
       <header className={styles.header}>
         <div className={styles.topline}>
           <LanguageSwitcher controller={i18nController} label={t("language.label")} names={{ en: t("language.name.en"), de: t("language.name.de") }} />

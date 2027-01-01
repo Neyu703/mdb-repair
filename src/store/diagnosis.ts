@@ -3,6 +3,7 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 import type { Message } from "../core/message";
 import type { CheckOptions, Diagnosis, Finding, PasswordState, Progress } from "../core/report";
 import { optionsReducer, readOptions, writeOptions } from "./options";
+import { updateReducer } from "./update";
 import type { OptionsStorage } from "./options";
 
 /** The chosen file as shown to the user; plain data so it can live in the store. */
@@ -44,7 +45,7 @@ export const { started, progressed, succeeded, failed, cleared } = scan.actions;
 /** With a storage the options are loaded from it and written back on every change. */
 export function createAppStore(storage?: OptionsStorage) {
   const store = configureStore({
-    reducer: { scan: scan.reducer, options: optionsReducer },
+    reducer: { scan: scan.reducer, options: optionsReducer, update: updateReducer },
     preloadedState: storage ? { options: readOptions(storage) } : undefined,
   });
   if (storage) {
