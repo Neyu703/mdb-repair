@@ -1,6 +1,6 @@
 //! Writes the new database through DAO, the Access engine's own interface.
 
-use mdb_core::database::{Index, Query, Relation};
+use mdb_core::database::{Index, LinkedTable, Property, PropertyValue, Query, Relation};
 use mdb_core::rebuild::{Field, FieldType, Target, Value};
 
 use crate::object::{Object, Var};
@@ -14,6 +14,26 @@ const VERSION_ACE: i32 = 128;
 const OPEN_TABLE: i32 = 1;
 const AUTO_INCREMENT: i32 = 16;
 const DESCENDING: i32 = 1;
+/// Properties DAO knows on every field or table; the others have to be created first.
+const BUILT_IN: [&str; 5] = [
+    "AllowZeroLength",
+    "Required",
+    "DefaultValue",
+    "ValidationRule",
+    "ValidationText",
+];
+
+/// `DataTypeEnum` of DAO and the value of a property.
+fn typed<O>(value: &PropertyValue) -> (i32, Var<O>) {
+    match value {
+        PropertyValue::Boolean(v) => (1, Var::Bool(*v)),
+        PropertyValue::Byte(v) => (2, Var::I4((*v).into())),
+        PropertyValue::Integer(v) => (3, Var::I4((*v).into())),
+        PropertyValue::Long(v) => (4, Var::I4(*v)),
+        // A memo holds any length, which row sources and rules can have
+        PropertyValue::Text(v) => (if v.len() > 255 { 12 } else { 10 }, str(v)),
+    }
+}
 
 fn str<O>(text: &str) -> Var<O> {
     Var::Str(text.to_owned())
@@ -206,5 +226,32 @@ impl<O: Object> Target for Dao<O> {
         self.database
             .call("CreateQueryDef", &[str(&query.name), str(&query.sql)])
             .map(drop)
+    }
+
+    fn set_property(&mut self, table: &str, field: Option<&str>, property: &Property) -> Result<(), String> {
+        let mut object = self.table(table)?;
+        if let Some(field) = field {
+            object = object.object("Fields", &[])?.object("Item", &[str(field)])?;
+        }
+        let (kind, value) = typed(&property.value);
+        if BUILT_IN.contains(&property.name.as_str()) {
+            return object.put(&property.name, value);
+        }
+        let created = object.make("CreateProperty", &[str(&property.name), Var::I4(kind), value])?;
+        if let Err(error) = Self::append(&object, "Properties", created) {
+            // The engine may have created it already
+            let existing = object.object("Properties", &[])?.object("Item", &[str(&property.name)]);
+            return existing
+                .and_then(|existing| existing.put("Value", typed(&property.value).1))
+                .map_err(|_| error);
+        }
+        Ok(())
+    }
+
+    fn link_table(&mut self, link: &LinkedTable) -> Result<(), String> {
+        let table = self.database.make("CreateTableDef", &[str(&link.name)])?;
+        table.put("Connect", str(&link.connect))?;
+        table.put("SourceTableName", str(&link.source))?;
+        Self::append(&self.database, "TableDefs", table)
     }
 }

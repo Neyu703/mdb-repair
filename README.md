@@ -106,7 +106,7 @@ A small Windows program in Rust (`rust/cli/`) for files the Access engine can no
 
 Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office. `.accdb` needs Access or the "Microsoft Access Database Engine". Further options: `--password <word>` (also set on the new file), `--no-pause`, `--help`. Next to the result `<name>_rebuilt.log` lists rows per table and everything that differs.
 
-Carried over: tables, rows, AutoNumbers, indexes (a key with duplicate values stays as a plain index), relationships, queries, and the index `Id` on `STOERUNG`. Not carried over: forms, reports, macros, VBA, linked tables and field properties (captions, defaults, validation rules). Attachments and multiple values become JSON text, some number types become Currency or text; the log names each.
+Carried over: tables, rows, AutoNumbers, indexes (a key with duplicate values stays as a plain index), relationships, queries, linked tables, field properties (captions, defaults, validation rules, lookups) and the index `Id` on `STOERUNG`. Not carried over: forms, reports, macros and VBA. Attachments and multiple values become JSON text, some number types become Currency or text; the log names each.
 
 The program is built by the workflow "Rust" (artifact `mdb-rebuild`) and is not signed, so Windows SmartScreen asks on first start. Its writing is tested against a fake engine only; a real Access has not opened its files yet. `MDB_repair.cmd` stays the way to repair until that is proven.
 

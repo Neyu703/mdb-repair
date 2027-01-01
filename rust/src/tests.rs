@@ -320,3 +320,44 @@ fn drops_only_values_the_new_column_cannot_hold() {
     assert_eq!(value(Cell::Binary(vec![0; 3]), FieldType::Binary(2)), None);
     assert_eq!(value(Cell::Text("x".into()), FieldType::Long), None);
 }
+
+#[test]
+fn builds_the_connect_string_of_a_link() {
+    use crate::database::linked_table;
+
+    let file = linked_table("A", "MS Access;PWD=x", "d.mdb", "", false).expect("file link");
+    assert_eq!(file.connect, "MS Access;PWD=x;DATABASE=d.mdb");
+    assert_eq!((file.source.as_str(), file.location.as_str()), ("A", "d.mdb"));
+    let server = linked_table("B", "DSN=s;PWD=x", "", "dbo.B", true).expect("server link");
+    assert_eq!(server.connect, "ODBC;DSN=s;PWD=x");
+    assert_eq!(server.location, "an ODBC source");
+    let prefixed = linked_table("C", "ODBC;DSN=s", "", "C", true).expect("prefixed");
+    assert_eq!(prefixed.connect, "ODBC;DSN=s");
+    assert_eq!(linked_table("D", "", "", "", true), None);
+    assert_eq!(linked_table("E", "", "", "", false), None);
+}
+
+#[test]
+fn keeps_only_properties_with_a_setting() {
+    use crate::database::{property, PropertyValue};
+
+    let of = |value: Value| property("P", &value).map(|p| p.value);
+    assert_eq!(of(Value::Byte(1)), Some(PropertyValue::Byte(1)));
+    assert_eq!(of(Value::Long(2)), Some(PropertyValue::Long(2)));
+    assert_eq!(of(Value::Text(String::new())), None);
+    assert_eq!(of(Value::Null), None);
+}
+
+#[test]
+fn names_links_without_a_source() {
+    use crate::database::linked_table;
+    use crate::rebuild::unlinked;
+
+    let link = linked_table("B", "", "d.mdb", "B", false).expect("link");
+    let names = vec!["C".to_owned(), "B".to_owned(), "A".to_owned()];
+    assert_eq!(
+        unlinked(names, std::slice::from_ref(&link)).as_deref(),
+        Some("linked tables not carried over: A, C")
+    );
+    assert_eq!(unlinked(vec!["B".to_owned()], &[link]), None);
+}

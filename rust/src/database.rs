@@ -3,11 +3,12 @@
 
 use std::io::Cursor;
 
+use jetdb::format::CATALOG_PAGE;
 use jetdb::{
-    calculated_column_types, encoding::decode_text, find_row, index_flags, index_type, query_to_sql, read_catalog,
-    read_complex_column, read_queries_in, read_relationships_in, read_table_def, CatalogEntry, ColumnType,
-    ComplexColumn, ComplexKind, ComplexValues, FileError, IndexColumnOrder, ObjectType, PageReader, RowPosition,
-    TableDef, TableRows, Value,
+    calculated_column_types, encoding::decode_text, entry_properties, find_row, index_flags, index_type, query_to_sql,
+    read_catalog, read_complex_column, read_queries_in, read_relationships_in, read_table_def, read_table_rows,
+    CatalogEntry, ColumnType, ComplexColumn, ComplexKind, ComplexValues, FileError, IndexColumnOrder, ObjectType,
+    PageReader, RowPosition, TableDef, TableRows, Value,
 };
 use serde_json::json;
 
@@ -52,6 +53,55 @@ pub enum Cell {
     Binary(Vec<u8>),
 }
 
+/// Properties of a field that a new database keeps: what limits or describes values and how a form offers them.
+const FIELD_PROPERTIES: [&str; 17] = [
+    "AllowZeroLength",
+    "Required",
+    "DefaultValue",
+    "ValidationRule",
+    "ValidationText",
+    "Caption",
+    "Description",
+    "Format",
+    "InputMask",
+    "DecimalPlaces",
+    "DisplayControl",
+    "RowSourceType",
+    "RowSource",
+    "BoundColumn",
+    "ColumnCount",
+    "ColumnWidths",
+    "LimitToList",
+];
+const TABLE_PROPERTIES: [&str; 3] = ["ValidationRule", "ValidationText", "Description"];
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum PropertyValue {
+    Boolean(bool),
+    Byte(u8),
+    Integer(i16),
+    Long(i32),
+    Text(String),
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Property {
+    pub name: String,
+    pub value: PropertyValue,
+}
+
+/// A table whose rows live in another file or on a server.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct LinkedTable {
+    pub name: String,
+    /// As `TableDef.Connect` in DAO wants it.
+    pub connect: String,
+    /// The table's name at the source.
+    pub source: String,
+    /// The file or server database it comes from, without any password.
+    pub location: String,
+}
+
 pub struct Column {
     pub name: String,
     pub kind: Kind,
@@ -63,6 +113,7 @@ pub struct Column {
     /// Digits and decimal places of a Numeric column.
     pub precision: u8,
     pub scale: u8,
+    pub properties: Vec<Property>,
 }
 
 pub struct Index {
@@ -95,6 +146,7 @@ pub struct Table {
     pub columns: Vec<Column>,
     /// Row count stored in the table header.
     pub header_rows: u32,
+    pub properties: Vec<Property>,
     definition: TableDef,
     /// For each shown column its index in the definition.
     order: Vec<usize>,
@@ -210,6 +262,72 @@ pub(crate) fn kind(column: ColumnType) -> Kind {
     }
 }
 
+pub(crate) fn property(name: &str, value: &Value) -> Option<Property> {
+    let value = match value {
+        Value::Bool(v) => PropertyValue::Boolean(*v),
+        Value::Byte(v) => PropertyValue::Byte(*v),
+        Value::Int(v) => PropertyValue::Integer(*v),
+        Value::Long(v) => PropertyValue::Long(*v),
+        // An empty text is no setting
+        Value::Text(v) if !v.is_empty() => PropertyValue::Text(v.clone()),
+        _ => return None,
+    };
+    Some(Property {
+        name: name.to_owned(),
+        value,
+    })
+}
+
+/// A link to another Access file keeps the path apart from the rest of the connect string; an ODBC link holds
+/// everything in it. `None` when the entry names no source.
+pub(crate) fn linked_table(name: &str, connect: &str, path: &str, source: &str, odbc: bool) -> Option<LinkedTable> {
+    let (connect, location) = if odbc {
+        if connect.is_empty() {
+            return None;
+        }
+        let prefix = if connect.to_ascii_uppercase().starts_with("ODBC;") {
+            ""
+        } else {
+            "ODBC;"
+        };
+        (format!("{prefix}{connect}"), "an ODBC source".to_owned())
+    } else {
+        if path.is_empty() {
+            return None;
+        }
+        (format!("{connect};DATABASE={path}"), path.to_owned())
+    };
+    Some(LinkedTable {
+        name: name.to_owned(),
+        connect,
+        source: if source.is_empty() { name } else { source }.to_owned(),
+        location,
+    })
+}
+
+/// The source of each link, from the columns of its row in MSysObjects.
+fn links_in(definition: &TableDef, rows: &[Vec<Value>], links: &[(String, bool)]) -> Vec<LinkedTable> {
+    let column = |wanted: &str| definition.columns.iter().position(|c| c.name == wanted);
+    let columns = ["Name", "Connect", "Database", "ForeignName"].map(column);
+    links
+        .iter()
+        .filter_map(|(name, odbc)| {
+            let text = |row: &[Value], index: Option<usize>| match index.and_then(|i| row.get(i)) {
+                Some(Value::Text(v)) => v.clone(),
+                _ => String::new(),
+            };
+            let row = rows.iter().find(|row| text(row, columns[0]) == *name)?;
+            linked_table(
+                name,
+                &text(row, columns[1]),
+                &text(row, columns[2]),
+                &text(row, columns[3]),
+                *odbc,
+            )
+        })
+        .collect()
+}
+
 pub(crate) fn cell(value: Value) -> Cell {
     match value {
         Value::Bool(v) => Cell::Bool(v),
@@ -272,6 +390,31 @@ impl Database {
                 message: format!("table not found: {name}"),
             })?;
         let definition = read_table_def(&mut self.reader, name, page)?;
+        let mut properties = Vec::new();
+        let mut of_columns = Vec::new();
+        // Properties that cannot be read leave the table without them
+        let encoding = self.reader.text_encoding();
+        let entry = self.tables().find(|entry| entry.name == name);
+        if let Some(Ok(found)) = entry.map(|entry| entry_properties(entry, encoding)) {
+            for map in found.maps {
+                let keep: &[&str] = if map.name.is_empty() {
+                    &TABLE_PROPERTIES
+                } else {
+                    &FIELD_PROPERTIES
+                };
+                let kept: Vec<Property> = map
+                    .properties
+                    .iter()
+                    .filter(|p| keep.contains(&p.name.as_str()))
+                    .filter_map(|p| property(&p.name, &p.value))
+                    .collect();
+                if map.name.is_empty() {
+                    properties.extend(kept);
+                } else {
+                    of_columns.push((map.name, kept));
+                }
+            }
+        }
         // The order Access shows, without the columns it keeps to itself (every column of a system table is one)
         let mut order: Vec<usize> = (0..definition.columns.len())
             .filter(|&i| !definition.columns[i].is_hidden())
@@ -299,6 +442,11 @@ impl Database {
                 auto_number: c.is_auto_number(),
                 precision: c.precision,
                 scale: c.scale,
+                properties: of_columns
+                    .iter()
+                    .filter(|(column, _)| *column == c.name)
+                    .flat_map(|(_, own)| own.clone())
+                    .collect(),
             });
             shown.push(index);
             complex.push(values);
@@ -307,6 +455,7 @@ impl Database {
             name: name.to_owned(),
             columns,
             header_rows: definition.num_rows,
+            properties,
             definition,
             order: shown,
             complex,
@@ -336,6 +485,24 @@ impl Database {
                     .collect(),
             })
             .collect()
+    }
+
+    /// The links to tables elsewhere. Empty when the object catalog's rows cannot be read.
+    pub fn linked_tables(&mut self) -> Vec<LinkedTable> {
+        let links: Vec<(String, bool)> = self
+            .catalog
+            .iter()
+            .filter(|e| matches!(e.object_type, ObjectType::LinkedTable | ObjectType::LinkedOdbcTable))
+            .map(|e| (e.name.clone(), e.object_type == ObjectType::LinkedOdbcTable))
+            .collect();
+        if links.is_empty() {
+            return Vec::new();
+        }
+        let rows = read_table_def(&mut self.reader, "MSysObjects", CATALOG_PAGE).and_then(|definition| {
+            let result = read_table_rows(&mut self.reader, &definition)?;
+            Ok(links_in(&definition, &result.rows, &links))
+        });
+        rows.unwrap_or_default()
     }
 
     /// Empty when the system table that holds them cannot be read.
