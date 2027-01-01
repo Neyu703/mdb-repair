@@ -1,0 +1,43 @@
+name: Rust
+
+# Tests the core and builds mdb-rebuild.exe on Windows. The runners have no Access engine, so the
+# writing itself is tested against a fake and has to be tried on a machine with Access.
+on:
+  push:
+    branches: [develop]
+    paths: ["rust/**", "src/core/__fixtures__/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rust/**", "src/core/__fixtures__/**", ".github/workflows/rust.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      # No Visual C++ runtime to install on the target machine
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: rustup target add x86_64-pc-windows-msvc i686-pc-windows-msvc
+
+      - run: cargo test --workspace
+        working-directory: rust
+
+      - name: Build for both Access bitnesses
+        working-directory: rust
+        run: |
+          cargo build --release -p mdb-rebuild --target x86_64-pc-windows-msvc
+          cargo build --release -p mdb-rebuild --target i686-pc-windows-msvc
+          mkdir out
+          copy target\x86_64-pc-windows-msvc\release\mdb-rebuild.exe out\mdb-rebuild-64.exe
+          copy target\i686-pc-windows-msvc\release\mdb-rebuild.exe out\mdb-rebuild-32.exe
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mdb-rebuild
+          path: rust/out

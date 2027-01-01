@@ -96,6 +96,20 @@ If compiling is blocked, as on some company PCs, it carries on without the compi
 - The script recognises the German texts of Access error messages (password, workgroup file, database format) next to the English ones, because German Windows engines return German messages.
 - `scripts/test-script.ps1` checks the script without Windows and Access (CRLF, syntax, PowerShell 5.1 compatibility, switches and file header): `powershell -NoProfile -File scripts/test-script.ps1`.
 
+## Rebuild program (`mdb-rebuild`)
+
+A small Windows program in Rust (`rust/cli/`) for files the Access engine can no longer open. It reads the damaged file itself, with the same core as the web page, and builds a new database from everything readable through DAO, the Access engine's interface. The original is only read.
+
+```powershell
+.\mdb-rebuild-64.exe 'D:\Data\STOER2000.mdb' --target D:\Repaired
+```
+
+Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office. `.accdb` needs Access or the "Microsoft Access Database Engine". Further options: `--password <word>` (also set on the new file), `--no-pause`, `--help`. Next to the result `<name>_rebuilt.log` lists rows per table and everything that differs.
+
+Carried over: tables, rows, AutoNumbers, indexes (a key with duplicate values stays as a plain index), relationships, queries, and the index `Id` on `STOERUNG`. Not carried over: forms, reports, macros, VBA, linked tables and field properties (captions, defaults, validation rules). Attachments and multiple values become JSON text, some number types become Currency or text; the log names each.
+
+The program is built by the workflow "Rust" (artifact `mdb-rebuild`) and is not signed, so Windows SmartScreen asks on first start. Its writing is tested against a fake engine only; a real Access has not opened its files yet. `MDB_repair.cmd` stays the way to repair until that is proven.
+
 ## Structure
 
 `public/MDB_repair.cmd` is a batch/PowerShell hybrid: the batch head (`<# : … #>`, a comment for PowerShell) starts PowerShell, which runs the rest of the same file. The loops for copying and checking are embedded C# (`Add-Type`); no compiler needs to be installed, .NET Framework brings it. The file must keep CRLF line endings; `.gitattributes` takes care of that.
