@@ -1,6 +1,6 @@
 // Tokens, reset and .container come from react-lib; component styles for Button, StatusPill and Skeleton too
 @use "@neyu703/react-lib/scss/base";
-@use "@neyu703/react-lib/scss/styles";
+@use "@neyu703/react-lib/scss/styles-core";
 
 // Self-hosted IBM Plex (loaded in main.tsx): the page promises that nothing leaves the device
 :root {
