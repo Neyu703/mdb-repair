@@ -65,7 +65,7 @@ Updates need a signing key that only the owner creates, once, in PowerShell 5.1 
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.tauri" | Out-Null
 $key = "$env:USERPROFILE\.tauri\mdb-repair.key"
-pnpm dlx '@tauri-apps/cli@2.13.1' signer generate -w $key
+npx.cmd --yes '@tauri-apps/cli@2.13.1' signer generate -w $key
 gh secret set TAURI_SIGNING_PRIVATE_KEY -R Neyu703/mdb-repair --body (Get-Content -Raw $key).Trim()
 gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R Neyu703/mdb-repair
 gh variable set TAURI_UPDATER_PUBKEY -R Neyu703/mdb-repair --body (Get-Content -Raw "$key.pub").Trim()
