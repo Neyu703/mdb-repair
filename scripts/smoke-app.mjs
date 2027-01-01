@@ -51,7 +51,7 @@ const send = (method, params = {}) =>
     waiting.set(last, ({ result, error }) => (error ? fail(new Error(`${method}: ${error.message}`)) : done(result)));
     socket.send(JSON.stringify({ id: last, method, params }));
   });
-const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, userGesture: true })).result.value;
+const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
 
 async function waitFor(expression, what) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
@@ -65,7 +65,16 @@ const button = (label) =>
   `[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === ${JSON.stringify(label)})`;
 const click = async (label) => {
   await waitFor(`Boolean(${button(label)})`, label);
-  await evaluate(`${button(label)}.click()`);
+  // A real mouse click: WebView2 only lets a user's click start a second download
+  const [x, y] = await evaluate(`(() => {
+    const target = ${button(label)};
+    target.scrollIntoView({ block: "center" });
+    const box = target.getBoundingClientRect();
+    return [box.x + box.width / 2, box.y + box.height / 2];
+  })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  }
 };
 const text = (part) => `document.body.innerText.includes(${JSON.stringify(part)})`;
 
@@ -115,6 +124,7 @@ await step("save", async () => {
   await click("Bericht als Text");
   await click("Alle Tabellen herunterladen (ZIP)");
   await sleep(4000);
+  console.log(await evaluate(`[...document.querySelectorAll('[role="status"], [role="alert"]')].map((e) => e.innerText).join(" | ")`));
   if (!downloads) return;
   const saved = readdirSync(downloads);
   console.log(`saved: ${saved.join(", ")}`);
