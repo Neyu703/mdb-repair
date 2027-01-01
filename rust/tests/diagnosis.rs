@@ -320,3 +320,13 @@ fn reads_large_numbers_and_columns_without_a_length() {
         .any(|f| f.starts_with("columns|warning|columns.implausible")));
     assert!(check(fixture("bigIntTestV2016.accdb"))["report"].is_object());
 }
+
+#[test]
+fn names_a_binary_column_whose_value_points_outside_the_row() {
+    let mut bytes = fixture("cases.mdb");
+    // The offset behind the stored bytes is the end of RAW in the first row
+    let at = find(&bytes, &[1, 2, 3, 4, 5], 0).expect("raw") + 5;
+    bytes[at..at + 2].fill(0xff);
+    let result = check(bytes);
+    assert!(brief(&result).contains(&"columns|error|columns.unreadable.title|KEYS|RAW".to_owned()));
+}

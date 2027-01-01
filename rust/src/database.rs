@@ -315,9 +315,11 @@ impl Database {
             .iter()
             .enumerate()
             .filter(|&(_, &index)| {
-                let column_type = definition.columns[index].col_type;
-                matches!(values[index], Value::Null)
-                    && matches!(column_type, ColumnType::Text | ColumnType::Memo | ColumnType::Ole)
+                let column = &definition.columns[index];
+                // A calculated field may cache "no result" for a number, so only its long and text values count
+                let checked = !column.is_calculated
+                    || matches!(column.col_type, ColumnType::Text | ColumnType::Memo | ColumnType::Ole);
+                matches!(values[index], Value::Null) && column.col_type != ColumnType::Boolean && checked
             })
             .map(|(shown, &index)| (shown, index))
             .collect();
