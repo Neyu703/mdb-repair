@@ -41,3 +41,23 @@ jobs:
         with:
           name: mdb-rebuild
           path: rust/out
+
+  # Every build of develop becomes the latest release, so the page can link one fixed address
+  release:
+    needs: windows
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: 0.1.${{ github.run_number }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" --name mdb-rebuild
+
+      - run: >-
+          gh release create "mdb-rebuild-v$VERSION" mdb-rebuild-64.exe mdb-rebuild-32.exe
+          --target "$GITHUB_SHA" --title "mdb-rebuild $VERSION" --latest
+          --notes "Repairs a copy of an Access database with the installed Access engine. Take the 32 or
+          64 bit build that matches it. The files are not signed, so Windows asks on first start."
