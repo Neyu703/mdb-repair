@@ -623,6 +623,12 @@ fn keeps_the_password() {
         assert_eq!(engine.calls("CompactDatabase("), 0);
     }
 
+    // Compacting kept it: the result is opened with it, and it is not set a second time
+    let (code, log, engine) = fix_with("pw8", guarded.clone(), guarded, Some("x"), "", "out.mdb");
+    assert_eq!(code, Ok(0), "{log}");
+    assert_eq!(engine.calls("Bool(true), Bool(false), ;pwd=x)"), 1);
+    assert_eq!(engine.calls("NewPassword"), 0);
+
     // Compacting dropped the password: it is set again
     let (code, log, engine) = fix_with("pw2", open.clone(), open.clone(), Some("x"), "", "out.mdb");
     assert_eq!(code, Ok(0), "{log}");
@@ -631,6 +637,7 @@ fn keeps_the_password() {
     // The rebuild cannot set it
     let (code, log, _) = fix_with("pw3", open.clone(), open.clone(), Some("x"), "NewPassword", "out.mdb");
     assert!(log.contains("password could not be set"), "{log}");
+    assert!(log.contains("the result has no password"), "{log}");
     assert_eq!(code, Ok(2));
 
     let (code, _, _) = fix_with("pw4", open.clone(), locked, None, "", "out.mdb");

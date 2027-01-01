@@ -6,6 +6,7 @@ use std::path::Path;
 
 use mdb_core::checks::check_objects;
 use mdb_core::database::{Database, ErrorKind};
+use mdb_core::header::database_password;
 use mdb_core::rebuild::{incident_index, rebuild};
 use mdb_core::verify::{differences, row_count, Difference};
 
@@ -48,8 +49,10 @@ fn io(what: &str, error: std::io::Error) -> String {
 /// Opens a file the engine wrote, which may or may not carry the password. The flag says whether it does.
 fn open_result(path: &Path, password: Option<&str>) -> Result<(Database, bool), String> {
     let bytes = fs::read(path).map_err(|error| io("the result cannot be read", error))?;
+    // The reader opens a file that is only locked, not encrypted, without its password
+    let guarded = database_password(&bytes).is_some();
     match Database::open(bytes.clone(), None) {
-        Ok(database) => Ok((database, false)),
+        Ok(database) => Ok((database, guarded)),
         Err(error) if error.kind == ErrorKind::Password => Database::open(bytes, password)
             .map(|database| (database, true))
             .map_err(|error| format!("the result cannot be read: {}", error.message)),
@@ -143,7 +146,11 @@ fn try_rebuild<O: Object>(
         log(format!("! {error}"));
         incomplete = true;
     }
-    let (mut copy, _) = open_result(result, job.password)?;
+    let (mut copy, protected) = open_result(result, job.password)?;
+    if job.password.is_some() && !protected {
+        log("! the result has no password: set it in Access".into());
+        incomplete = true;
+    }
     let different = differences(original, &mut copy);
     for difference in &different {
         log(format!("! {}", describe(difference)));

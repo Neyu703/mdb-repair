@@ -7,7 +7,7 @@ use std::mem::ManuallyDrop;
 use std::rc::Rc;
 
 use windows::core::{BSTR, GUID, HRESULT, PCWSTR};
-use windows::Win32::Foundation::{DISP_E_EXCEPTION, DISP_E_PARAMNOTFOUND, VARIANT_BOOL};
+use windows::Win32::Foundation::{SysAllocStringLen, DISP_E_EXCEPTION, DISP_E_PARAMNOTFOUND, VARIANT_BOOL};
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Com::{
     CLSIDFromProgID, CoCreateInstance, CoInitializeEx, IDispatch, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CY,
@@ -114,6 +114,16 @@ impl Drop for Owned {
     }
 }
 
+/// `BSTR::from` gives a null pointer for an empty text, which DAO takes for a wrong password.
+fn bstr(text: &str) -> BSTR {
+    if text.is_empty() {
+        // SAFETY: allocates a string of no characters, which the BSTR owns
+        unsafe { SysAllocStringLen(Some(&[])) }
+    } else {
+        BSTR::from(text)
+    }
+}
+
 fn owned(value: &Var<ComObject>) -> Result<Owned, String> {
     let mut variant = VARIANT::default();
     // SAFETY: each arm writes the union member that belongs to the type tag it sets
@@ -151,7 +161,7 @@ fn owned(value: &Var<ComObject>) -> Result<Owned, String> {
                 VT_CY
             }
             Var::Str(v) => {
-                inner.Anonymous.bstrVal = ManuallyDrop::new(BSTR::from(v.as_str()));
+                inner.Anonymous.bstrVal = ManuallyDrop::new(bstr(v));
                 VT_BSTR
             }
             Var::Bytes(v) => {
@@ -315,6 +325,14 @@ mod tests {
         assert!(bytes.is_ok());
         assert!(dictionary.call("Nonsense", &[]).is_err());
         assert!(create("No.Such.Object").is_err());
+    }
+
+    #[test]
+    fn gives_an_empty_text_its_own_string() {
+        let value = owned(&Var::Str(String::new())).expect("string");
+        // SAFETY: the variant holds the string just built
+        let pointer = unsafe { value.0.Anonymous.Anonymous.Anonymous.bstrVal.as_ptr() };
+        assert!(!pointer.is_null());
     }
 
     struct Shown<'a>(&'a Var<ComObject>);
