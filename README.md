@@ -58,7 +58,7 @@ Nothing when compacting works. A rebuild carries over tables, rows, AutoNumbers,
 
 ## Desktop app
 
-`src-tauri/` wraps the built page (`site/`, the same Rust core) in a Windows app (Tauri) that installs for the current user. The workflow "App" builds the installer (artifact `mdb-repair-setup`); it installs the built app on the runner, drives it through the check of test files and keeps screenshots (`scripts/smoke-app.mjs`). It is released only by a run by hand with "publish". At start the app asks the release `app-updates` for a newer version and offers to install it; offline it stays quiet. Locally: `pnpm build`, then `pnpm tauri dev`.
+`src-tauri/` wraps the built page (`site/`, the same Rust core) in a Windows app (Tauri) that installs for the current user. The workflow "App" builds the installer (artifact `mdb-repair-setup`); it installs the built app on the runner, drives it through the check of test files and keeps screenshots (`scripts/smoke-app.mjs`). It is released only by a run by hand with "publish"; the release `app-updates` keeps the current installer at the address the page links. At start the app asks the release `app-updates` for a newer version and offers to install it; offline it stays quiet. Locally: `pnpm build`, then `pnpm tauri dev`.
 
 Updates need a signing key that only the owner creates, once, in PowerShell 5.1 without administrator rights. Keep the key file and its password safe: installed apps accept no update signed with another key.
 

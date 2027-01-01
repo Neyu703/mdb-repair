@@ -2,13 +2,27 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
-import { afterEach, describe, expect, it } from "vitest";
+import { isTauri } from "@tauri-apps/api/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { i18nController } from "../i18n";
 import { createAppStore } from "../store/diagnosis";
 import { workerFactory } from "./__fixtures__/fakeWorker";
-import { App, REPOSITORY_URL } from "./App";
+import { APP_URL, App, REPOSITORY_URL } from "./App";
+
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn(() => false) }));
 
 describe("App", () => {
+  it("offers the desktop app in the browser, not inside it", () => {
+    const page = () => <Provider store={createAppStore()}><App /></Provider>;
+    const { unmount } = render(page());
+    expect(screen.getByRole("link", { name: /Windows app/ })).toHaveAttribute("href", APP_URL);
+    unmount();
+    vi.mocked(isTauri).mockReturnValue(true);
+    render(page());
+    expect(screen.queryByRole("link", { name: /Windows app/ })).not.toBeInTheDocument();
+    vi.mocked(isTauri).mockReturnValue(false);
+  });
+
   it("shows check and repair and passes the worker factory on", async () => {
     const { create } = workerFactory();
     render(

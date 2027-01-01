@@ -1,4 +1,5 @@
 import type { JSX } from "react";
+import { isTauri } from "@tauri-apps/api/core";
 import { Trans, useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@neyu703/react-lib/i18n";
 import { i18nController } from "../i18n";
@@ -9,6 +10,8 @@ import { UpdateBanner } from "./UpdateBanner";
 import styles from "./App.module.scss";
 
 export const REPOSITORY_URL = "https://github.com/Neyu703/mdb-repair";
+
+export const APP_URL = `${REPOSITORY_URL}/releases/download/app-updates/mdb-repair-setup.exe`;
 
 export function App({ createWorker }: { createWorker?: () => Worker }): JSX.Element {
   const { t } = useTranslation();
@@ -24,6 +27,11 @@ export function App({ createWorker }: { createWorker?: () => Worker }): JSX.Elem
           <span className={styles.messageLabel}>{t("app.accessReports")}</span> <code>{t("app.accessMessage")}</code>
         </p>
         <p className={styles.purpose}>{t("app.purpose")}</p>
+        {!isTauri() && (
+          <p className={styles.desktop}>
+            <a href={APP_URL}>{t("app.desktop")}</a>
+          </p>
+        )}
       </header>
       <div className={styles.panels}>
         <div className={styles.check}>

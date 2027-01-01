@@ -11,6 +11,7 @@
   "app.accessReports": "Access reports:",
   "app.accessMessage": "'Id' is not an index in this table.",
   "app.purpose": "You check the file in the browser and repair it with a Windows program. The original stays unchanged.",
+  "app.desktop": "Download the Windows app (checks files offline)",
   "app.footerRequirements": "Runs on Windows 10 and 11 without installation. For <code>.accdb</code> files it needs Access or the free Access Database Engine.",
   "app.footerSmartScreen": "On first start Windows may warn you (SmartScreen): \"More info → Run anyway\".",
   "app.source": "Source code on GitHub",

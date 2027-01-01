@@ -59,6 +59,16 @@
     @include footnote;
 }
 
+// A finger needs more than the line height to hit the link
+.desktop {
+    @media (pointer: coarse) {
+        a {
+            display: inline-block;
+            padding-block: 12px;
+        }
+    }
+}
+
 .purpose {
     @include lead;
     font-size: 17px;
