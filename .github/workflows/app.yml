@@ -105,9 +105,13 @@ jobs:
           --title "MDB Repair app $VERSION" --notes "Windows app of the check page. Not signed with a
           Windows certificate, so Windows asks on first start."
 
-      # Installed apps read the feed from the fixed release "app-updates"
-      - name: Publish the update feed
+      # The fixed release "app-updates" holds what has a fixed address: the installer the page links and the
+      # feed installed apps read
+      - name: Publish the download and the update feed
         run: |
+          gh release view app-updates >/dev/null 2>&1 || gh release create app-updates --latest=false \
+            --title "Current app download and update feed" --notes "Linked by the page and read by installed apps."
+          gh release upload app-updates mdb-repair-setup.exe --clobber
           if [ ! -f mdb-repair-setup.exe.sig ]; then
             echo "No signing key: released without an update feed"
             exit 0
@@ -115,6 +119,4 @@ jobs:
           jq -n --arg version "$VERSION" --rawfile signature mdb-repair-setup.exe.sig \
             --arg url "https://github.com/$GH_REPO/releases/download/app-v$VERSION/mdb-repair-setup.exe" \
             '{version: $version, platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > latest.json
-          gh release view app-updates >/dev/null 2>&1 || gh release create app-updates --latest=false \
-            --title "Update feed of the app" --notes "Read by installed apps; do not delete."
           gh release upload app-updates latest.json --clobber
