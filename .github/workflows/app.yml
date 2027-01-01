@@ -5,9 +5,9 @@ name: App
 on:
   push:
     branches: [develop]
-    paths: ["src-tauri/**", "site/**", ".github/workflows/app.yml"]
+    paths: ["src-tauri/**", "site/**", "scripts/smoke-app.mjs", ".github/workflows/app.yml"]
   pull_request:
-    paths: ["src-tauri/**", "site/**", ".github/workflows/app.yml"]
+    paths: ["src-tauri/**", "site/**", "scripts/smoke-app.mjs", ".github/workflows/app.yml"]
   workflow_dispatch:
     inputs:
       publish:
@@ -55,6 +55,32 @@ jobs:
         with:
           name: mdb-repair-setup
           path: out
+
+      - name: Install the app and drive it
+        shell: pwsh
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          Start-Process out/mdb-repair-setup.exe -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/MDB Repair" -Filter *.exe | Where-Object Name -ne 'uninstall.exe' | Select-Object -First 1
+          $app = Start-Process $exe.FullName -PassThru
+          $env:DOWNLOADS = "$env:USERPROFILE\Downloads"
+          node scripts/smoke-app.mjs smoke/shots
+          $failed = $LASTEXITCODE
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+          [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $image.Save("$pwd/smoke/shots/00-desktop.png")
+          if ($app.HasExited) { Write-Error 'the app has quit'; $failed = 1 }
+          Stop-Process -Id $app.Id -ErrorAction SilentlyContinue
+          exit $failed
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mdb-repair-screenshots
+          path: smoke/shots
 
   release:
     needs: windows
