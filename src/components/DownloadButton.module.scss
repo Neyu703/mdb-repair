@@ -1,6 +1,29 @@
+// The second link is for 32-bit Office
+.downloads {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin: 0;
+}
+
+.other {
+    display: inline-flex;
+    align-items: center;
+
+    @media (pointer: coarse) {
+        min-height: 48px;
+    }
+}
+
 // The link has no hover or pressed look in react-lib's primary button; add them here
-.download {
-    align-self: flex-start;
+.downloads .download {
+    // Long labels wrap on narrow phones instead of pushing the page sideways
+    max-width: 100%;
+    height: auto;
+    padding-block: 8px;
+    text-align: center;
+    white-space: normal;
     text-decoration: none;
     transition:
         background-color 120ms ease,

@@ -8,7 +8,7 @@ Code, comments and docs are English; all visible app text goes through react-i18
 
 Every commit ends with a `Tags:` trailer (`Tags: <type>, <area>, …`, see smart-commit). Allowed areas, by group:
 
-- **App:** `diagnosis` (rust/, worker, useDiagnosis), `report` (Report, report.ts), `repair` (RepairPanel, MDB_repair.cmd, rust/cli), `ui` (App, download, styles, i18n)
+- **App:** `diagnosis` (rust/, worker, useDiagnosis), `report` (Report, report.ts), `repair` (RepairPanel, rust/cli), `ui` (App, download, styles, i18n)
 - **Other:** `build` (site/, Pages workflow), `tests` (incl. fixtures), `docs`
 
 Commit tags: diagnosis, report, repair, ui, build, tests, docs

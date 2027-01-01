@@ -7,8 +7,7 @@ describe("ProtocolPreview", () => {
   it("shows a sample run with a caption", () => {
     const { container } = render(<ProtocolPreview />);
     expect(screen.getByText("What a run looks like")).toBeInTheDocument();
-    expect(container.textContent).toContain("Verify: STOERUNG  all 3 rows identical  (0.0 s)");
-    expect(container.textContent).toContain("Row count identical (3)");
+    expect(container.textContent).toContain("every one of the 3 rows in 1 tables is in the result");
     expect(container.querySelector("figure pre")).not.toBeNull();
     expect(container.querySelectorAll("pre > span")).toHaveLength(SAMPLE_RUN.length);
   });

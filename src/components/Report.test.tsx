@@ -22,9 +22,9 @@ describe("Report", () => {
     expect(screen.getByText(/Table STOERUNG detected: if Access reports/)).toBeInTheDocument();
     expect(screen.getByText("How to repair the file")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Go to the \"Repair\" section" })).toHaveAttribute("href", "#repair");
-    expect(screen.queryByRole("link", { name: "Download repair script" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Download repair program (64-bit)" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Findings" })).toBeInTheDocument();
-    expect(screen.getByText(/"2 = check only" additionally checks indexes/)).toBeInTheDocument();
+    expect(screen.getByText(/With "c" before the number/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1 table" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Export report" })).toBeInTheDocument();
   });

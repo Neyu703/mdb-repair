@@ -2,14 +2,20 @@ import type { JSX } from "react";
 import { useTranslation } from "react-i18next";
 import styles from "./DownloadButton.module.scss";
 
-export const SCRIPT_NAME = "MDB_repair.cmd";
+const LATEST = "https://github.com/Neyu703/mdb-repair/releases/latest/download";
+export const PROGRAM_URLS = { x64: `${LATEST}/mdb-rebuild-64.exe`, x86: `${LATEST}/mdb-rebuild-32.exe` } as const;
 
-/** Download link for the repair script, styled like a react-lib primary button. */
+/** Download links for both builds of the repair program, styled like react-lib buttons. */
 export function DownloadButton(): JSX.Element {
   const { t } = useTranslation();
   return (
-    <a className={`button button-primary ${styles.download}`} href={`${import.meta.env.BASE_URL}${SCRIPT_NAME}`} download>
-      {t("download.label")}
-    </a>
+    <p className={styles.downloads}>
+      <a className={`button button-primary ${styles.download}`} href={PROGRAM_URLS.x64}>
+        {t("download.label")}
+      </a>
+      <a className={styles.other} href={PROGRAM_URLS.x86}>
+        {t("download.label32")}
+      </a>
+    </p>
   );
 }

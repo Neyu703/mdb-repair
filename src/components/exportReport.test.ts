@@ -30,7 +30,7 @@ describe("reportText", () => {
         "Rows per table: at most 10,000",
         "",
         "Result: Damaged",
-        "The check found errors. The repair script tries anyway, but may abort on the affected tables. Look for a backup copy first.",
+        "The check found errors. The repair program tries anyway, but may abort on the affected tables. Look for a backup copy first.",
         "Objects: 2 queries, 1 form",
         "Not checked: Columns, Keys, Values, Names, Incident program",
         "",
