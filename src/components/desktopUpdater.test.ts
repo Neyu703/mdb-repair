@@ -2,7 +2,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import type { Update } from "@tauri-apps/plugin-updater";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { findUpdate } from "./desktopUpdater";
 
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: vi.fn() }));
@@ -21,12 +21,32 @@ describe("findUpdate", () => {
     expect(check).not.toHaveBeenCalled();
   });
 
-  it("stays quiet without a newer version or when the check fails", async () => {
-    vi.mocked(check).mockResolvedValueOnce(null);
+  afterEach(() => vi.useRealTimers());
+
+  it("stays quiet without a newer version", async () => {
+    vi.mocked(check).mockResolvedValue(null);
     await expect(findUpdate()).resolves.toBeNull();
-    vi.mocked(check).mockRejectedValueOnce(new Error("offline"));
-    await expect(findUpdate()).resolves.toBeNull();
-    expect(check).toHaveBeenCalledWith({ timeout: 5000 });
+    expect(check).toHaveBeenCalledExactlyOnceWith({ timeout: 30_000 });
+  });
+
+  it("asks again when the request fails", async () => {
+    vi.useFakeTimers();
+    vi.mocked(check)
+      .mockRejectedValueOnce(new Error("error sending request"))
+      .mockResolvedValue({ version: "1.0.2" } as unknown as Update);
+    const found = findUpdate();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await expect(found).resolves.toMatchObject({ version: "1.0.2" });
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up quietly after three attempts", async () => {
+    vi.useFakeTimers();
+    vi.mocked(check).mockRejectedValue(new Error("offline"));
+    const found = findUpdate();
+    await vi.advanceTimersByTimeAsync(35_000);
+    await expect(found).resolves.toBeNull();
+    expect(check).toHaveBeenCalledTimes(3);
   });
 
   it("installs the found version and restarts", async () => {
