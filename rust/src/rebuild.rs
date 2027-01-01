@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use crate::checks::{check_objects, linked_tables};
-use crate::database::{Cell, Database, Index, Kind, Query, Relation, Table};
+use crate::database::{Cell, Database, Index, Kind, LinkedTable, Property, PropertyValue, Query, Relation, Table};
 use crate::header::unix_millis;
 
 /// Column types the Access engine can create.
@@ -59,6 +59,9 @@ pub trait Target {
     fn create_index(&mut self, table: &str, index: &Index) -> Result<(), String>;
     fn create_relation(&mut self, relation: &Relation) -> Result<(), String>;
     fn create_query(&mut self, query: &Query) -> Result<(), String>;
+    /// Sets a property of a table, or of one of its fields.
+    fn set_property(&mut self, table: &str, field: Option<&str>, property: &Property) -> Result<(), String>;
+    fn link_table(&mut self, link: &LinkedTable) -> Result<(), String>;
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -281,6 +284,37 @@ fn incident_index(table: &Table, indexes: &[Index]) -> Option<Index> {
     })
 }
 
+/// What to set on a table and its fields once the rows are in, so that a rule or "Required" never costs a row.
+fn settings(table: &Table) -> Vec<(Option<String>, Property)> {
+    let mut settings: Vec<(Option<String>, Property)> = table.properties.iter().map(|p| (None, p.clone())).collect();
+    for column in &table.columns {
+        let (kind, _) = field_type(column.kind, column.length, column.precision, column.scale);
+        let text = matches!(kind, FieldType::Text(_) | FieldType::Memo);
+        // Fields are created accepting empty text so that no row is refused; Access' own default is not to
+        let allows = column
+            .properties
+            .iter()
+            .any(|p| p.name == "AllowZeroLength" && p.value == PropertyValue::Boolean(true));
+        if text && !allows {
+            let off = Property {
+                name: "AllowZeroLength".into(),
+                value: PropertyValue::Boolean(false),
+            };
+            settings.push((Some(column.name.clone()), off));
+        }
+        let own = column.properties.iter().filter(|p| p.name != "AllowZeroLength");
+        settings.extend(own.map(|p| (Some(column.name.clone()), p.clone())));
+    }
+    settings
+}
+
+/// The warning about linked tables whose entry names no source.
+pub(crate) fn unlinked(mut names: Vec<String>, links: &[LinkedTable]) -> Option<String> {
+    names.retain(|name| !links.iter().any(|link| link.name == *name));
+    names.sort();
+    (!names.is_empty()).then(|| format!("linked tables not carried over: {}", names.join(", ")))
+}
+
 /// `progress` is called with the number of finished tables, the total and the next name.
 pub fn rebuild(
     database: &mut Database,
@@ -290,6 +324,7 @@ pub fn rebuild(
     let mut report = Report::default();
     let names = database.table_names();
     let mut indexes = Vec::new();
+    let mut properties = Vec::new();
     let mut created = HashSet::new();
     for (done, name) in names.iter().enumerate() {
         progress(done, names.len(), name);
@@ -310,6 +345,7 @@ pub fn rebuild(
             let mut own = Database::indexes(&table);
             own.extend(incident_index(&table, &own));
             indexes.push((name.clone(), own));
+            properties.push((name.clone(), settings(&table)));
         }
         report.tables.push(result);
     }
@@ -339,6 +375,29 @@ pub fn rebuild(
                 .push(format!("query {} not created ({error})", query.name));
         }
     }
+    for (table, own) in &properties {
+        for (field, property) in own {
+            if let Err(error) = target.set_property(table, field.as_deref(), property) {
+                let of = field
+                    .as_ref()
+                    .map_or_else(|| table.clone(), |field| format!("{table}.{field}"));
+                report
+                    .warnings
+                    .push(format!("{of}: {} not set ({error})", property.name));
+            }
+        }
+    }
+    let links = database.linked_tables();
+    let all = linked_tables(database);
+    for link in &links {
+        if let Err(error) = target.link_table(link) {
+            report.warnings.push(format!(
+                "linked table {} not linked to {} in {} ({error})",
+                link.name, link.source, link.location
+            ));
+        }
+    }
+    report.warnings.extend(unlinked(all, &links));
     if let (Some(lost), _) = check_objects(database) {
         let gone: Vec<String> = [
             (lost.forms, "forms"),
@@ -354,14 +413,5 @@ pub fn rebuild(
             report.warnings.push(format!("not carried over: {}", gone.join(", ")));
         }
     }
-    let linked = linked_tables(database);
-    if !linked.is_empty() {
-        report
-            .warnings
-            .push(format!("linked tables not carried over: {}", linked.join(", ")));
-    }
-    report
-        .warnings
-        .push("field properties such as captions, defaults and validation rules are not carried over".into());
     report
 }

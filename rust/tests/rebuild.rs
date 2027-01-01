@@ -1,6 +1,6 @@
 use std::fs;
 
-use mdb_core::database::{Database, Index, Query, Relation};
+use mdb_core::database::{Database, Index, LinkedTable, Property, PropertyValue, Query, Relation};
 use mdb_core::rebuild::{rebuild, Field, FieldType, Report, Target, Value};
 
 const PAGE: usize = 4096;
@@ -11,6 +11,8 @@ struct Recorder {
     indexes: Vec<String>,
     relations: Vec<String>,
     queries: Vec<(String, String)>,
+    properties: Vec<(String, Option<String>, Property)>,
+    links: Vec<LinkedTable>,
     /// Names of tables, indexes, relations and queries to refuse.
     refuse: Vec<&'static str>,
 }
@@ -60,6 +62,19 @@ impl Target for Recorder {
     fn create_query(&mut self, query: &Query) -> Result<(), String> {
         self.check("query")?;
         self.queries.push((query.name.clone(), query.sql.clone()));
+        Ok(())
+    }
+
+    fn set_property(&mut self, table: &str, field: Option<&str>, property: &Property) -> Result<(), String> {
+        self.check("property")?;
+        self.properties
+            .push((table.into(), field.map(str::to_owned), property.clone()));
+        Ok(())
+    }
+
+    fn link_table(&mut self, link: &LinkedTable) -> Result<(), String> {
+        self.check("link")?;
+        self.links.push(link.clone());
         Ok(())
     }
 }
@@ -239,4 +254,49 @@ fn says_which_table_is_only_partly_readable() {
     let (_, report) = run(bytes, &[]);
     assert!(warned(&report, "parts of the table are unreadable"), "{report:#?}");
     assert!(!report.complete());
+}
+
+#[test]
+fn keeps_field_properties() {
+    let (target, _) = run(fixture("testV1997.mdb"), &[]);
+    let set = |field: &str, name: &str| {
+        target
+            .properties
+            .iter()
+            .find(|(table, f, p)| table == "Table1" && f.as_deref() == Some(field) && p.name == name)
+            .map(|(_, _, p)| p.value.clone())
+    };
+    assert_eq!(set("A", "AllowZeroLength"), Some(PropertyValue::Boolean(false)));
+    assert_eq!(set("C", "DefaultValue"), Some(PropertyValue::Text("0".into())));
+    assert_eq!(set("A", "DisplayControl"), Some(PropertyValue::Integer(109)));
+    // Layout of the data sheet is not a property of the data
+    assert_eq!(set("A", "ColumnWidth"), None);
+    // Where the original accepts empty text, nothing is switched off again
+    assert!(!target
+        .properties
+        .iter()
+        .any(|(table, _, p)| table == "Table2" && p.name == "AllowZeroLength"));
+
+    let (_, report) = run(fixture("testV1997.mdb"), &["property"]);
+    assert!(warned(&report, "Table1.A: AllowZeroLength not set"), "{report:#?}");
+}
+
+#[test]
+fn links_tables_again() {
+    let (target, report) = run(fixture("cases.mdb"), &[]);
+    let link = LinkedTable {
+        name: "FERN".into(),
+        connect: ";DATABASE=linked.mdb".into(),
+        source: "REMOTE".into(),
+        location: "linked.mdb".into(),
+    };
+    assert_eq!(target.links.len(), 2);
+    assert!(target.links.contains(&link));
+    assert!(!warned(&report, "linked"));
+
+    let (_, report) = run(fixture("cases.mdb"), &["link"]);
+    assert!(
+        warned(&report, "linked table FERN not linked to REMOTE in linked.mdb"),
+        "{report:#?}"
+    );
 }

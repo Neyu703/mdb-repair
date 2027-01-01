@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use mdb_core::database::{Database, Index};
+use mdb_core::database::{Database, Index, Property, PropertyValue};
 use mdb_core::rebuild::{rebuild, Field, FieldType, Report, TableResult, Target, Value};
 use mdb_rebuild::app::{exit_code, options, summary, target_path, Options};
 use mdb_rebuild::dao::Dao;
@@ -294,4 +294,56 @@ fn creates_every_column_type_and_descending_keys() {
     let broken = Fake::new("Fields.Item");
     let mut dao = Dao::create(&broken, "y.mdb", false).expect("create");
     assert!(dao.create_table("T", &fields[..1]).is_err());
+}
+
+#[test]
+fn sets_properties_and_links_tables() {
+    let (engine, report, _) = run("cases.mdb", "", None);
+    assert!(report.warnings.iter().all(|w| !w.contains("linked")));
+    assert_eq!(engine.calls("Connect(;DATABASE=linked.mdb)"), 2);
+    assert_eq!(engine.calls("SourceTableName(REMOTE)"), 2);
+    assert!(engine.calls("AllowZeroLength(Bool(false))") > 0);
+
+    let engine = Fake::new("");
+    let mut dao = Dao::create(&engine, "x.mdb", false).expect("create");
+    let values = [
+        PropertyValue::Boolean(true),
+        PropertyValue::Byte(2),
+        PropertyValue::Integer(3),
+        PropertyValue::Long(4),
+        PropertyValue::Text("short".into()),
+        PropertyValue::Text("x".repeat(256)),
+    ];
+    for value in values {
+        let property = Property {
+            name: "Caption".into(),
+            value,
+        };
+        dao.set_property("T", Some("F"), &property).expect("property");
+    }
+    for kind in [1, 2, 3, 4, 10, 12] {
+        assert!(
+            engine.calls(&format!("CreateProperty(Caption, I4({kind})")) > 0,
+            "{kind}"
+        );
+    }
+    let rule = Property {
+        name: "ValidationRule".into(),
+        value: PropertyValue::Text(">0".into()),
+    };
+    dao.set_property("T", None, &rule).expect("rule");
+    assert_eq!(engine.calls("ValidationRule(>0)"), 1);
+
+    // An existing property gets the value; if that fails too, the first message counts
+    let caption = Property {
+        name: "Caption".into(),
+        value: PropertyValue::Text("c".into()),
+    };
+    let existing = Fake::new("Properties.Append");
+    let mut dao = Dao::create(&existing, "y.mdb", false).expect("create");
+    assert_eq!(dao.set_property("T", None, &caption), Ok(()));
+    assert_eq!(existing.calls("Item.Value(c)"), 1);
+    let neither = Fake::new("Propert");
+    let mut dao = Dao::create(&neither, "z.mdb", false).expect("create");
+    assert!(dao.set_property("T", None, &caption).is_err());
 }
