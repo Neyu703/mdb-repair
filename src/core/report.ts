@@ -95,11 +95,47 @@ export type Diagnosis = {
   checks: CheckId[];
 };
 
+/** Check a file. The password is only used for encrypted databases and never stored. */
+export type CheckRequest = { file: Blob; options: CheckOptions; password?: string };
+
+/** Write the readable rows of some tables to CSV; `zip` packs them into one archive. */
+export type ExportRequest = {
+  kind: "export";
+  file: Blob;
+  fileName: string;
+  tables: string[];
+  zip: boolean;
+  delimiter: "," | ";";
+  password?: string;
+};
+
 /** Message from the page to the worker. */
-export type WorkerRequest = { file: Blob; options: CheckOptions };
+export type WorkerRequest = CheckRequest | ExportRequest;
+
+/** The table being checked right now. */
+export type Progress = { done: number; total: number; table: string };
+
+export type PasswordState = "needed" | "wrong";
 
 /** Unreadable files still get the header findings, so the user learns why. */
-export type WorkerResult = { report: Diagnosis } | { error: Message; findings: Finding[] };
+export type WorkerResult = { report: Diagnosis } | { error: Message; findings: Finding[]; password?: PasswordState };
+
+export type CheckResponse = WorkerResult | { progress: Progress };
+
+export type ExportedTable = {
+  name: string;
+  /** Rows written to the CSV file. */
+  rows: number;
+  headerRows: number;
+  /** Columns left out because they cannot be read. */
+  dropped: string[];
+  /** Not even the table definition could be read, so there is no file. */
+  unreadable: boolean;
+};
+
+export type RowExport = { download: { name: string; data: Uint8Array; type: string } | null; tables: ExportedTable[] };
+
+export type ExportResponse = { exported: RowExport } | { failed: true };
 
 export function totalLost(lost: LostObjects): number {
   return Object.values(lost).reduce((sum, count) => sum + count, 0);

@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import type { DragEvent, JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Loading, SkeletonLines } from "@neyu703/react-lib";
+import { Button, Loading, ProgressBar, SkeletonLines } from "@neyu703/react-lib";
+import type { Progress } from "../core/report";
 import { sameOptions } from "../store/options";
 import { FailedReport } from "./FailedReport";
 import { OptionsPanel } from "./OptionsPanel";
@@ -22,9 +23,20 @@ function OptionsChanged({ onRescan }: { onRescan: () => void }): JSX.Element {
   );
 }
 
+function ScanProgress({ done, total, table }: Progress): JSX.Element {
+  const { t } = useTranslation();
+  const label = t("diagnosis.progress", { current: done + 1, total, table });
+  return (
+    <div className={styles.progress}>
+      <ProgressBar value={(done / total) * 100} label={label} />
+      <p>{label}</p>
+    </div>
+  );
+}
+
 export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }): JSX.Element {
   const { t } = useTranslation();
-  const { scan, options, scanFile, rescan, clear } = useDiagnosis(createWorker);
+  const { scan, options, scanFile, rescan, unlock, clear, source } = useDiagnosis(createWorker);
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [multipleFiles, setMultipleFiles] = useState(false);
@@ -91,9 +103,14 @@ export function DiagnosisPanel({ createWorker }: { createWorker?: () => Worker }
             </Button>
           </div>
           {scan.status !== "reading" && !sameOptions(scan.options, options) && <OptionsChanged onRescan={rescan} />}
+          {scan.status === "reading" && scan.progress && <ScanProgress {...scan.progress} />}
           <Loading loading={scan.status === "reading"} label={t("diagnosis.reading")} fallback={<SkeletonLines lines={4} />}>
-            {scan.status === "ready" && <Report file={scan.file} options={scan.options} report={scan.report} />}
-            {scan.status === "failed" && <FailedReport error={scan.error} findings={scan.findings} />}
+            {scan.status === "ready" && (
+              <Report file={scan.file} options={scan.options} report={scan.report} source={source} createWorker={createWorker} />
+            )}
+            {scan.status === "failed" && (
+              <FailedReport error={scan.error} findings={scan.findings} password={scan.password} onPassword={unlock} />
+            )}
           </Loading>
         </div>
       )}

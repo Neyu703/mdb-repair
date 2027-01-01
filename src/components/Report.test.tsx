@@ -8,7 +8,7 @@ import { Report } from "./Report";
 
 const KEEPS_EVERYTHING = /Everything is kept: tables, indexes, field properties, queries, relationships, forms, reports, macros and VBA\./;
 
-const renderReport = (report: Diagnosis) => render(<Report file={fileInfo()} options={options()} report={report} />);
+const renderReport = (report: Diagnosis) => render(<Report file={fileInfo()} options={options()} report={report} source={() => null} />);
 
 describe("Report", () => {
   it("shows a readable database without losses", () => {

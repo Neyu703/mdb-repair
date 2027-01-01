@@ -8,6 +8,7 @@ import type { ExportInput } from "./exportReport";
 import { FileFactsList } from "./FileFactsList";
 import { FindingsSection } from "./FindingsSection";
 import { TablesSection } from "./TablesSection";
+import type { FileSource } from "./useDiagnosis";
 import { VERDICT_TONES, describeLost, verdictLabel, verdictText } from "./format";
 import styles from "./Report.module.scss";
 
@@ -90,7 +91,9 @@ function LostSummary({ report }: { report: Diagnosis }): JSX.Element {
   );
 }
 
-export function Report({ file, options, report }: ExportInput): JSX.Element {
+type ReportProps = ExportInput & { source: () => FileSource | null; createWorker?: () => Worker };
+
+export function Report({ file, options, report, source, createWorker }: ReportProps): JSX.Element {
   const { t } = useTranslation();
   const note = incidentNote(report);
   return (
@@ -101,7 +104,7 @@ export function Report({ file, options, report }: ExportInput): JSX.Element {
       {note && <p className={styles.note}>{t(note)}</p>}
       {report.tables.length > 0 && <NextStep />}
       <FindingsSection findings={report.findings} checks={report.checks} />
-      <TablesSection tables={report.tables} findings={report.findings} />
+      <TablesSection tables={report.tables} findings={report.findings} source={source} createWorker={createWorker} />
       <ExportBar file={file} options={options} report={report} />
     </div>
   );

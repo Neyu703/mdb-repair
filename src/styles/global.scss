@@ -1,6 +1,6 @@
 // Tokens, reset and .container come from react-lib; component styles for Button, StatusPill and Skeleton too
 @use "@neyu703/react-lib/scss/base";
-@use "@neyu703/react-lib/scss/pick" with ($components: ("Button", "LanguageSwitcher", "Loading", "SearchField", "Segmented", "Select", "SkeletonLines", "StatusPill"));
+@use "@neyu703/react-lib/scss/pick" with ($components: ("Button", "LanguageSwitcher", "Loading", "ProgressBar", "SearchField", "Segmented", "Select", "SkeletonLines", "StatusPill"));
 
 // Self-hosted IBM Plex (loaded in main.tsx): the page promises that nothing leaves the device
 :root {
