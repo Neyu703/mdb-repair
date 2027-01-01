@@ -51,7 +51,7 @@ const send = (method, params = {}) =>
     waiting.set(last, ({ result, error }) => (error ? fail(new Error(`${method}: ${error.message}`)) : done(result)));
     socket.send(JSON.stringify({ id: last, method, params }));
   });
-const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, userGesture: true })).result.value;
 
 async function waitFor(expression, what) {
   for (let attempt = 0; attempt < 120; attempt += 1) {
