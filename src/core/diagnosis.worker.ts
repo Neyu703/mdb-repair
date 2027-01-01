@@ -14,10 +14,15 @@ export type { WorkerResult } from "./report";
 export const UNREADABLE = message("worker.unreadable");
 export const PASSWORD_NEEDED = message("worker.passwordNeeded");
 export const PASSWORD_WRONG = message("worker.passwordWrong");
+export const ENCRYPTION_UNSUPPORTED = message("worker.encryptionUnsupported");
 
-/** An encrypted file that fails for want of the right password, as opposed to damage or an unknown encryption. */
-function passwordResult(bytes: Uint8Array, error: unknown, password: string | undefined): WorkerResult | null {
-  if (!isEncrypted(bytes) || explainError(errorText(error)).key !== "readError.password") return null;
+/** An encrypted file that fails: for want of the right password, or because mdb-reader cannot decrypt it. */
+function encryptedResult(bytes: Uint8Array, error: unknown, password: string | undefined): WorkerResult | null {
+  if (!isEncrypted(bytes)) return null;
+  // Access 2007 encryption ends in errors of all kinds, which must not read as damage
+  if (explainError(errorText(error)).key !== "readError.password") {
+    return { error: ENCRYPTION_UNSUPPORTED, findings: sortFindings(headerFindings(bytes)) };
+  }
   return {
     error: password ? PASSWORD_WRONG : PASSWORD_NEEDED,
     findings: sortFindings(headerFindings(bytes)),
@@ -40,7 +45,7 @@ export async function handleFile(
   try {
     return { report: diagnose(bytes, options, password, onProgress) };
   } catch (error) {
-    return passwordResult(bytes, error, password) ?? { error: UNREADABLE, findings: unreadableFindings(bytes, error) };
+    return encryptedResult(bytes, error, password) ?? { error: UNREADABLE, findings: unreadableFindings(bytes, error) };
   }
 }
 

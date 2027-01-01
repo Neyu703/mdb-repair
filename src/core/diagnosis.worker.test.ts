@@ -31,7 +31,7 @@ vi.mock("mdb-reader", async (importOriginal) => {
   };
 });
 
-const { PASSWORD_NEEDED, PASSWORD_WRONG, UNREADABLE, handleExport, handleFile } = await import("./diagnosis.worker");
+const { ENCRYPTION_UNSUPPORTED, PASSWORD_NEEDED, PASSWORD_WRONG, UNREADABLE, handleExport, handleFile } = await import("./diagnosis.worker");
 
 const sample = (): Blob => new Blob([readFileSync(new URL("./__fixtures__/sample.mdb", import.meta.url))]);
 const notAccess = [{ check: "header", severity: "error", title: { key: "header.foreign.title" } }];
@@ -67,13 +67,13 @@ describe("handleFile", () => {
     expect(await handleFile(new Blob([new Uint8Array(bytes)]), DEFAULT_OPTIONS, "no")).toMatchObject({ error: PASSWORD_WRONG, password: "wrong" });
   });
 
-  it("does not ask for a password when an encrypted database fails otherwise", async () => {
+  it("reports an encryption it cannot read instead of damage", async () => {
     const bytes = makeHeader({ signature: "Standard ACE DB", version: 2, encodingKey: [1, 2, 3, 4] });
     vi.mocked(openSpy).mockImplementationOnce(() => {
       throw new Error("Not implemented yet");
     });
     const result = await handleFile(new Blob([new Uint8Array(bytes)]));
-    expect(result).toMatchObject({ error: UNREADABLE });
+    expect(result).toMatchObject({ error: ENCRYPTION_UNSUPPORTED });
     expect(result).not.toHaveProperty("password");
   });
 

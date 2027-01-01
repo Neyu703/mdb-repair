@@ -323,6 +323,7 @@
   "password.hint": "Das Kennwort bleibt in diesem Browser-Tab und wird nicht gespeichert.",
   "worker.passwordNeeded": "Die Datenbank ist verschlüsselt. Gib das Kennwort ein, um sie zu prüfen.",
   "worker.passwordWrong": "Mit diesem Kennwort lässt sich die Datenbank nicht öffnen.",
+  "worker.encryptionUnsupported": "Diese Datenbank ist verschlüsselt und lässt sich hier nicht lesen. Die Verschlüsselung von Access 2007 wird nicht unterstützt, sonst ist die Datei beschädigt. Das Reparaturskript liest sie mit Access selbst.",
   "rescue.all": "Alle Tabellen herunterladen (ZIP)",
   "rescue.table": "Zeilen herunterladen (CSV)",
   "rescue.hint": "Nur lesbare Zeilen. Indizes, Beziehungen, Abfragen und Formulare sind nicht dabei.",
