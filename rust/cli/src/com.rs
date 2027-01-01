@@ -46,8 +46,31 @@ pub fn create(program_id: &str) -> Result<ComObject, String> {
     }
 }
 
+/// The array handed to the called object. It is cleared exactly as the object leaves it.
+struct Arguments(Vec<VARIANT>);
+
+impl Drop for Arguments {
+    fn drop(&mut self) {
+        for value in &mut self.0 {
+            // SAFETY: built by `owned`, and cleared only here
+            unsafe {
+                let _ = VariantClear(value);
+            }
+        }
+    }
+}
+
 /// A `VARIANT` that frees its content.
 struct Owned(VARIANT);
+
+impl Owned {
+    /// Hands the content to the caller, who has to clear it.
+    fn into_raw(self) -> VARIANT {
+        let value = ManuallyDrop::new(self);
+        // SAFETY: `value` is never dropped, so the content has one owner
+        unsafe { std::ptr::read(&value.0) }
+    }
+}
 
 impl Drop for Owned {
     fn drop(&mut self) {
@@ -170,16 +193,16 @@ impl ComObject {
     fn invoke(&self, name: &str, flags: DISPATCH_FLAGS, args: &[Var<Self>]) -> Result<Var<Self>, String> {
         let id = self.id(name)?;
         // Automation takes the arguments last to first
-        let owned = args.iter().rev().map(owned).collect::<Result<Vec<_>, _>>()?;
-        // Shallow copies; `owned` frees the content after the call
-        // SAFETY: a VARIANT is plain data, and the copies are never cleared
-        let mut raw: Vec<VARIANT> = owned.iter().map(|value| unsafe { std::ptr::read(&value.0) }).collect();
+        let mut arguments = Arguments(Vec::with_capacity(args.len()));
+        for value in args.iter().rev() {
+            arguments.0.push(owned(value)?.into_raw());
+        }
         let mut put = DISPID_PROPERTYPUT;
         let is_put = flags == DISPATCH_PROPERTYPUT;
         let parameters = DISPPARAMS {
-            rgvarg: raw.as_mut_ptr(),
+            rgvarg: arguments.0.as_mut_ptr(),
             rgdispidNamedArgs: if is_put { &mut put } else { std::ptr::null_mut() },
-            cArgs: raw.len() as u32,
+            cArgs: arguments.0.len() as u32,
             cNamedArgs: u32::from(is_put),
         };
         let mut result = Owned(VARIANT::default());
