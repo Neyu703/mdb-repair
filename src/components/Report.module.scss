@@ -209,6 +209,9 @@
 
 // The filter keeps its label widths, so on narrow screens it scrolls instead of widening the page
 .filterScroll {
+  // Four German labels have to fit beside the repair column
+  --segmented-padding: 8px;
+  --segmented-font-size: 14px;
   max-width: 100%;
   overflow-x: auto;
 }
