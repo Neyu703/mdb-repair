@@ -181,3 +181,9 @@
     padding-top: 12px;
     border-top: 1px solid var(--separator);
 }
+
+// The filter keeps its label widths, so on narrow screens it scrolls instead of widening the page
+.filterScroll {
+  max-width: 100%;
+  overflow-x: auto;
+}

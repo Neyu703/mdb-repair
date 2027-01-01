@@ -32,13 +32,15 @@ export function FindingsSection({ findings, checks }: { findings: Finding[]; che
         <p className={styles.note}>{t("findings.none")}</p>
       ) : (
         <>
-          <Segmented
-            id="findings-filter"
-            label={t("findings.filter")}
-            value={filter}
-            options={FILTERS.map((key) => [key, t("findings.filterOption", { label: t(`findings.filters.${key}`), count: number(count(key)) })])}
-            onPick={(key) => setFilter(key as Filter)}
-          />
+          <div className={styles.filterScroll}>
+            <Segmented
+              id="findings-filter"
+              label={t("findings.filter")}
+              value={filter}
+              options={FILTERS.map((key) => [key, t("findings.filterOption", { label: t(`findings.filters.${key}`), count: number(count(key)) })])}
+              onPick={(key) => setFilter(key as Filter)}
+            />
+          </div>
           {shown.length > 0 ? (
             <FindingList findings={shown} label={t("findings.list")} />
           ) : (
