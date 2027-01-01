@@ -17,17 +17,17 @@ type Row = { table: TableReport; findings: Finding[] };
 /** What the last export left out; nothing to say when every row and column made it. */
 function ExportNote({ tables }: { tables: ExportedTable[] }): JSX.Element {
   const { t } = useTranslation();
-  const incomplete = tables.filter((table) => table.unreadable || table.dropped.length > 0 || table.rows < table.headerRows);
+  const incomplete = tables.filter((table) => table.unreadable || table.damaged.length > 0 || table.rows < table.headerRows);
   if (incomplete.length === 0) return <p className={styles.note} role="status">{t("rescue.complete")}</p>;
   return (
     <ul className={styles.rescueNote} role="status">
-      {incomplete.map(({ name, rows, headerRows, dropped, unreadable }) => (
+      {incomplete.map(({ name, rows, headerRows, damaged, unreadable }) => (
         <li key={name}>
           {unreadable
             ? t("rescue.unreadable", { name })
             : [
                 t("rescue.rows", { name, rows: number(rows), total: number(headerRows) }),
-                dropped.length > 0 && t("rescue.dropped", { columns: dropped.join(", ") }),
+                damaged.length > 0 && t("rescue.damaged", { columns: damaged.join(", ") }),
               ]
                 .filter(Boolean)
                 .join(" ")}

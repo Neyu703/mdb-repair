@@ -1,29 +1,14 @@
-import "./browserGlobals";
+// Runs the Rust core (rust/, built into src/wasm/pkg) off the page's thread.
+import init, { diagnose, exportRows } from "../wasm/pkg/mdb_core";
 import { message } from "./message";
-import { headerFindings, isEncrypted } from "./checks/header";
-import { diagnose, openDatabase, unreadableFindings } from "./diagnosis";
-import type { OnProgress } from "./diagnosis";
-import { explainError } from "./readErrors";
-import { DEFAULT_OPTIONS, sortFindings } from "./report";
-import type { CheckOptions, ExportRequest, ExportResponse, WorkerRequest, WorkerResult } from "./report";
-import { exportRows } from "./rescue";
-import { errorText } from "./text";
+import { CHECK_IDS, DEFAULT_OPTIONS } from "./report";
+import type { CheckOptions, ExportRequest, ExportResponse, ExportedTable, Progress, RowExport, WorkerRequest, WorkerResult } from "./report";
 
 export type { WorkerResult } from "./report";
 
-export const UNREADABLE = message("worker.unreadable");
-export const PASSWORD_NEEDED = message("worker.passwordNeeded");
-export const PASSWORD_WRONG = message("worker.passwordWrong");
+export type OnProgress = (progress: Progress) => void;
 
-/** An encrypted file that fails for want of the right password, as opposed to damage or an unknown encryption. */
-function passwordResult(bytes: Uint8Array, error: unknown, password: string | undefined): WorkerResult | null {
-  if (!isEncrypted(bytes) || explainError(errorText(error)).key !== "readError.password") return null;
-  return {
-    error: password ? PASSWORD_WRONG : PASSWORD_NEEDED,
-    findings: sortFindings(headerFindings(bytes)),
-    password: password ? "wrong" : "needed",
-  };
-}
+export const UNREADABLE = message("worker.unreadable");
 
 export async function handleFile(
   file: Blob,
@@ -31,23 +16,28 @@ export async function handleFile(
   password?: string,
   onProgress?: OnProgress,
 ): Promise<WorkerResult> {
-  let bytes: Uint8Array;
   try {
-    bytes = new Uint8Array(await file.arrayBuffer());
+    await init();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const enabled = new Uint8Array(CHECK_IDS.map((id) => Number(options.enabled[id])));
+    const report = diagnose(bytes, enabled, options.rowLimit, password, (done: number, total: number, table: string) =>
+      onProgress?.({ done, total, table }),
+    );
+    return JSON.parse(report) as WorkerResult;
   } catch {
+    // The file cannot be loaded, or the core ran out of memory
     return { error: UNREADABLE, findings: [] };
-  }
-  try {
-    return { report: diagnose(bytes, options, password, onProgress) };
-  } catch (error) {
-    return passwordResult(bytes, error, password) ?? { error: UNREADABLE, findings: unreadableFindings(bytes, error) };
   }
 }
 
+type CoreExport = { tables: string; download: RowExport["download"] };
+
 export async function handleExport({ file, fileName, tables, zip, delimiter, password }: ExportRequest): Promise<ExportResponse> {
   try {
-    const reader = openDatabase(await file.arrayBuffer(), password);
-    return { exported: exportRows(reader, fileName, tables, delimiter, zip) };
+    await init();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const exported = exportRows(bytes, fileName, tables, zip, delimiter, password) as CoreExport;
+    return { exported: { download: exported.download, tables: JSON.parse(exported.tables) as ExportedTable[] } };
   } catch {
     return { failed: true };
   }

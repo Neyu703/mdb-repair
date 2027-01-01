@@ -1,15 +1,12 @@
 {
   "meta.title": "Repair Access database · MDB Repair",
   "meta.description": "Access database (.mdb, .accdb) will not open? Check it in the browser, without upload, and repair it with a Windows script. The original stays unchanged.",
-
   "language.label": "Language",
   "language.name.en": "English",
   "language.name.de": "Deutsch",
-
   "common.quote": "“{{text}}”",
   "common.more_one": "{{count, number}} more",
   "common.more_other": "{{count, number}} more",
-
   "app.title": "Repair Access database",
   "app.accessReports": "Access reports:",
   "app.accessMessage": "'Id' is not an index in this table.",
@@ -17,7 +14,6 @@
   "app.footerRequirements": "Runs on Windows 10 and 11 without installation. For <code>.accdb</code> files it needs Access or the free Access Database Engine.",
   "app.footerSmartScreen": "On first start Windows may warn you (SmartScreen): \"More info → Run anyway\".",
   "app.source": "Source code on GitHub",
-
   "diagnosis.optionsChanged": "The check options have changed since this check.",
   "diagnosis.rescan": "Check again",
   "diagnosis.heading": "Check",
@@ -31,31 +27,23 @@
   "diagnosis.reset": "Reset",
   "diagnosis.reading": "Reading database …",
   "diagnosis.workerFailed": "The check could not be started in the browser. Reload the page or use the Windows script directly.",
-
   "worker.unreadable": "The database cannot be read. It may be badly damaged, encrypted or not an Access file.",
-
   "validate.extension": "Choose an Access file ending in .mdb or .accdb.",
   "validate.empty": "The file is empty. Choose another file or a backup copy.",
-
   "download.label": "Download repair script",
-
   "format.megabytes": "{{value, number(minimumFractionDigits: 1; maximumFractionDigits: 1)}} MB",
   "file.summary": "{{size}} · modified {{date}}",
-
   "severity.error": "Error",
   "severity.warning": "Warning",
   "severity.info": "Note",
-
   "verdict.rescuable.label": "Rescuable",
   "verdict.damaged.label": "Damaged",
   "verdict.unchecked.label": "Not checked",
   "verdict.rescuable.text": "The check found no errors. The repair script can rescue the data into a new file that Access opens again.",
   "verdict.unchecked.text": "Without the table check the rows were not read. This report cannot say whether the data can be rescued. Turn on the table check and check again.",
   "verdict.damaged.text": "The check found errors. The repair script tries anyway, but may abort on the affected tables. Look for a backup copy first.",
-
   "location.table": "Table {{name}}",
   "location.column": "Column {{name}}",
-
   "facts.heading": "File header",
   "facts.format": "Format",
   "facts.size": "Size",
@@ -68,7 +56,6 @@
   "facts.passwordSet": "set",
   "facts.passwordNone": "none",
   "facts.unknown": "unknown",
-
   "units.queries_one": "{{count, number}} query",
   "units.queries_other": "{{count, number}} queries",
   "units.forms_one": "{{count, number}} form",
@@ -83,7 +70,6 @@
   "units.relationships_other": "{{count, number}} relationships",
   "units.rows_one": "{{count, number}} row",
   "units.rows_other": "{{count, number}} rows",
-
   "check.header.label": "File header",
   "check.header.description": "Format, page size, truncated file, 2 GB limit, password",
   "check.tables.label": "Tables",
@@ -100,7 +86,6 @@
   "check.names.description": "Table and column names that cause trouble in SQL",
   "check.incident.label": "Incident program",
   "check.incident.description": "Table STOERUNG with column ID for the index Id",
-
   "table.partialRows": "{{read}} of {{total}}",
   "table.columnList_one": "{{count, number}} column: {{names}}",
   "table.columnList_other": "{{count, number}} columns: {{names}}",
@@ -108,9 +93,7 @@
   "table.status.ok": "OK",
   "table.status.warning": "Warning",
   "table.status.error": "Error",
-
   "failed.headerFindings": "Findings about the file header",
-
   "findings.notChecked": "Not checked: {{checks}}. Turn them on under \"Check options\".",
   "findings.heading": "Findings",
   "findings.none": "The enabled checks found nothing unusual.",
@@ -122,7 +105,6 @@
   "findings.filters.info": "Notes",
   "findings.list": "Findings",
   "findings.noneOfKind": "No findings of this kind.",
-
   "tables.heading_one": "{{count, number}} table",
   "tables.heading_other": "{{count, number}} tables",
   "tables.none": "The file contains no tables of its own, there is nothing to rescue.",
@@ -131,7 +113,6 @@
   "tables.list": "Tables",
   "tables.noMatch": "No table matches the search and filter.",
   "tables.findingsOf": "Findings for {{name}}",
-
   "options.title": "Check options",
   "options.count": "{{active}} of {{total}} checks",
   "options.preset": "Preset",
@@ -145,7 +126,6 @@
   "options.allRows": "All rows",
   "options.rowsPerTable": "{{count}} rows per table",
   "options.note": "Fewer rows make the thorough checks faster on large files, but they will not find everything.",
-
   "export.group": "Export report",
   "export.asText": "Report as text",
   "export.asJson": "Report as JSON",
@@ -166,7 +146,6 @@
   "export.none": "- none",
   "export.tables": "Tables ({{count}}):",
   "export.readError": "Read error: {{text}}",
-
   "report.incident.withId": "Table STOERUNG detected: if Access reports \"'Id' is not an index in this table\", the script recreates this index on the column ID.",
   "report.incident.withoutId": "Table STOERUNG detected, but without a column ID: the script cannot create the index Id that the incident program expects.",
   "report.nextStep.heading": "How to repair the file",
@@ -178,14 +157,12 @@
   "report.contents.list": "In the file: {{objects}}.",
   "report.fallback.pill": "Fallback route",
   "report.fallback.text": "If the Access engine fails, the script rebuilds tables, indexes, field properties, relationships and queries. These would then be missing: {{objects}}.",
-
   "repair.heading": "Repair",
   "repair.lead": "The Windows script repairs a copy with the Access engine, like \"Compact and Repair Database\", and checks every row against the original. The original stays unchanged.",
   "repair.step1": "Put the script next to the database. You can also drag one or more files onto the script.",
   "repair.step2": "Double-click it and choose in the menu: <kbd>1</kbd> = repair, <kbd>2</kbd> = check only, <kbd>3</kbd> = all in the folder. If the database is protected by a password, the script asks for it.",
   "repair.step3": "Open the file with the suffix <code>_repaired</code> in Access and run \"Compact and Repair Database\" once.",
   "repair.note": "Close Access and the program that uses the database first. Otherwise the script will ask.",
-
   "procedure.heading": "How the repair works",
   "procedure.stepsSummary": "What the script does exactly",
   "procedure.step1": "Checks the free space and makes a copy in <code>%TEMP%</code>, compared with the original by SHA-256.",
@@ -198,24 +175,17 @@
   "procedure.lossSummary": "What can be lost",
   "procedure.lossMain": "Nothing on the main route. Only the fallback route loses forms, reports, macros and VBA, as well as columns without a counterpart (such as multi-value fields) and, without the Access engine, linked tables. The script names everything individually and asks beforehand.",
   "procedure.lossLive": "If a program keeps writing to the original, the copy misses all later entries.",
-
   "protocol.caption": "What a run looks like",
-
   "readError.described": "{{text}} (Message: {{raw}})",
   "readError.raw": "{{text}}",
-  "readError.foreignPage": "A data page belongs to another table according to its header, the table's page chain is damaged.",
   "readError.pageType": "A page does not have the expected page type. It was overwritten or emptied, or the reference to it is broken.",
   "readError.pageMissing": "A reference points to a page beyond the end of the file. The file is probably truncated.",
   "readError.outOfRange": "A reference points outside the page or the file, the data at this position is damaged.",
-  "readError.memoOle": "A memo or OLE value has an invalid header and is damaged.",
-  "readError.tooManyRows": "A data page states more rows than fit on a page. The page is damaged.",
   "readError.definitionPage": "The table definition cannot be found, the reference in the object catalog is broken.",
-  "readError.columnType": "The table has a column type the browser check does not know. That does not mean it is damaged, but it cannot be checked here.",
   "readError.password": "The file is encrypted with a password.",
   "readError.version": "The file version is unknown.",
   "readError.encryption": "The browser check cannot read this type of encryption.",
   "readError.unknown": "Unknown read error.",
-
   "tables.consequence": " The repair script tries to rescue the table anyway, but may abort here.",
   "tables.rowsOnBadPages_one": "{{count, number}} row is stuck",
   "tables.rowsOnBadPages_other": "{{count, number}} rows are stuck",
@@ -229,7 +199,6 @@
   "tables.rowsMissing.detail": "According to the table header the table has {{headerRows}}, only {{readRows, number}} can be read. {{stuck}} on damaged or lost data pages.",
   "tables.countOutdated.title": "Row count in the table header outdated",
   "tables.countOutdated.detail": "{{readRows}} can be read, the table header states only {{headerRows, number}}. Access did not update the count after a crash; \"Compact and Repair Database\" corrects that.",
-
   "header.smallerThanPage.title": "File is truncated",
   "header.smallerThanPage.detail": "The file is smaller than a single page ({{pageSize, number}} bytes). It was copied or saved incompletely, look for the original or a backup.",
   "header.truncated.title": "File is truncated",
@@ -252,20 +221,14 @@
   "header.unknownVersion.detail": "The version identifier {{version}} is unknown (known: {{known}}). The file comes from a newer Access version or its header is damaged.",
   "header.unreadable.title": "Database cannot be opened",
   "header.unreadable.detail": "{{described}}",
-
-  "columns.noSingle.title": "No single column to blame",
-  "columns.noSingle.detail": "Every column can be read on its own, only not together. The error is in the row structure, not in a single value.",
-  "columns.allAffected.title": "All columns affected",
-  "columns.allAffected.detail": "No column can be read on its own, the damage is in the data pages themselves and not in single values. {{described}}",
   "columns.unreadable.title": "Column not readable",
-  "columns.unreadable.detail": "The other columns of the table are readable, only this one is not. {{described}}",
+  "columns.unreadable.detail": "{{affected}}, the first in row {{row, number}}. The other values of the table are readable; the export leaves these cells empty.",
   "columns.complex.title": "Attachment or multi-value fields",
   "columns.complex.detail": "Columns {{columns}}: the check does not examine their content. On the fallback route the repair script cannot recreate them.",
   "columns.ole.title": "OLE objects",
   "columns.ole.detail": "Columns {{columns}}: embedded objects are copied along, but their content is not checked.",
   "columns.implausible.title": "Implausible column definition",
   "columns.implausible.detail": "The text column has a stored length of {{size, number}} bytes, 1 to {{max, number}} are possible. The table definition is probably damaged.",
-
   "keys.repeatedRows_one": "{{count, number}} row repeats a value that already exists, for example {{samples}}.",
   "keys.repeatedRows_other": "{{count, number}} rows repeat a value that already exists, for example {{samples}}.",
   "keys.autoDuplicate.title": "Duplicate AutoNumber",
@@ -275,14 +238,12 @@
   "keys.empty.title": "Empty key values",
   "keys.empty.detail_one": "The key is empty once. A primary key must not be empty, such rows can hardly be selected in Access.",
   "keys.empty.detail_other": "The key is empty {{count, number}} times. A primary key must not be empty, such rows can hardly be selected in Access.",
-
   "values.affected_one": "{{count, number}} value is affected",
   "values.affected_other": "{{count, number}} values are affected",
   "values.impossibleDate.title": "Impossible date",
   "values.impossibleDate.detail": "{{affected}}, first in row {{row, number}}. The date is outside what Access can store. This points to a damaged data page.",
   "values.garbled.title": "Garbled text",
   "values.garbled.detail": "{{affected}}, first in row {{row, number}}. The text contains control or replacement characters. This points to damaged data.",
-
   "objects.notInFile_one": "{{count, number}} table is not in this file",
   "objects.notInFile_other": "{{count, number}} tables are not in this file",
   "objects.onServer_one": "{{count, number}} table is on a database server",
@@ -298,7 +259,6 @@
   "objects.fallback.detail": "If the Access engine fails and the script takes the fallback route, these are missing afterwards: {{atRisk}}.",
   "objects.catalogUnreadable.title": "Object catalog not readable",
   "objects.catalogUnreadable.detail": "Whether there are queries, forms, VBA, relationships or linked tables cannot be said. On the fallback route the repair script may therefore lose objects. {{described}}",
-
   "names.forbidden.tables.title": "Invalid table names",
   "names.forbidden.tables.detail": "{{names}}: Access does not allow . ! [ ] ` or control characters in names, no leading space and at most 64 characters. Such names come from imports or damage; on the fallback route recreating them may fail.",
   "names.forbidden.columns.title": "Invalid column names",
@@ -311,12 +271,10 @@
   "names.duplicateColumn.detail": "{{names}} occurs more than once (case does not matter in Access). That is impossible in Access, the table definition is damaged.",
   "names.duplicateTable.title": "Duplicate table name",
   "names.duplicateTable.detail": "{{names}} occurs more than once (case does not matter in Access). That is impossible in Access, the object catalog is damaged.",
-
   "incident.detected.title": "Table STOERUNG detected",
   "incident.detected.detail": "If Access reports \"'Id' is not an index in this table\", the repair script recreates this index on the column ID.",
   "incident.noId.title": "STOERUNG without column ID",
   "incident.noId.detail": "The incident program expects the index Id on the column ID. Without the column the repair script cannot create it, so the program keeps reporting \"'Id' is not an index in this table\".",
-
   "diagnosis.progress": "Table {{current, number}} of {{total, number}}: {{table}}",
   "password.label": "Database password",
   "password.submit": "Check with password",
@@ -329,6 +287,6 @@
   "rescue.complete": "All rows were exported.",
   "rescue.failed": "The export did not work. Check the file again.",
   "rescue.rows": "{{name}}: {{rows}} of {{total}} rows exported.",
-  "rescue.dropped": "Unreadable columns left out: {{columns}}.",
+  "rescue.damaged": "Values that cannot be read are empty in: {{columns}}.",
   "rescue.unreadable": "{{name}}: not readable, no file."
 }
