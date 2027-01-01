@@ -38,7 +38,8 @@ pub enum Engine {
 pub struct Protection {
     /// Days since 30.12.1899; None for Jet 3.
     creation_days: Option<f64>,
-    password_set: bool,
+    /// The database password, if one is set.
+    password: Option<String>,
     encoded: bool,
 }
 
@@ -86,13 +87,24 @@ fn read_protection(bytes: &[u8], version: u8) -> Protection {
     } else {
         (days.floor() as i32).to_le_bytes()
     };
-    let password = &page[PASSWORD_OFFSET..PASSWORD_OFFSET + password_size];
+    let password: Vec<u8> = page[PASSWORD_OFFSET..PASSWORD_OFFSET + password_size]
+        .iter()
+        .enumerate()
+        .map(|(index, byte)| byte ^ mask[index % 4])
+        .collect();
+    // One byte per character in Jet 3, UTF-16 later
+    let units: Vec<u16> = if jet3 {
+        password.iter().map(|byte| u16::from(*byte)).collect()
+    } else {
+        password
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect()
+    };
+    let end = units.iter().position(|unit| *unit == 0).unwrap_or(units.len());
     Protection {
         creation_days: (!jet3).then_some(days),
-        password_set: password
-            .iter()
-            .enumerate()
-            .any(|(index, byte)| byte ^ mask[index % 4] != 0),
+        password: (end > 0).then(|| String::from_utf16_lossy(&units[..end])),
         encoded: page[ENCODING_KEY_OFFSET..ENCODING_KEY_OFFSET + 4]
             .iter()
             .any(|byte| *byte != 0),
@@ -156,7 +168,8 @@ fn protection_findings(engine: Engine, protection: &Protection) -> Vec<Finding> 
         return vec![header(Severity::Warning, "header.encrypted")];
     }
     let password = protection
-        .password_set
+        .password
+        .is_some()
         .then(|| header(Severity::Warning, "header.passwordSet"));
     let coded = protection.encoded.then(|| header(Severity::Info, "header.encoded"));
     password.into_iter().chain(coded).collect()
@@ -248,6 +261,18 @@ pub fn file_facts(start: &[u8], size: usize) -> Value {
         .and_then(unix_millis)
         .map(iso);
     // ACE has no separate password: setting one always encrypts the file
-    let has_password = protection.is_some_and(|p| p.password_set || (engine == Engine::Ace && p.encoded));
+    let has_password = protection.is_some_and(|p| p.password.is_some() || (engine == Engine::Ace && p.encoded));
     json!({ "format": format, "pageSize": page_size, "size": size, "creationDate": creation, "hasPassword": has_password })
+}
+
+/// The database password of a file that is not encrypted. It only locks Access' door: the rows can be read
+/// without it, so whoever writes a copy has to ask for it. Encrypted files are the reader's business.
+pub fn database_password(start: &[u8]) -> Option<String> {
+    if is_encrypted(start) {
+        return None;
+    }
+    match read(start) {
+        Header::Access { protection, .. } => protection?.password,
+        _ => None,
+    }
 }

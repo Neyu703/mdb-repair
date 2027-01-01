@@ -3,6 +3,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use mdb_core::database::{Database, ErrorKind};
+use mdb_core::header::database_password;
 use mdb_core::rebuild::Report;
 
 use crate::repair::Settings;
@@ -140,6 +142,14 @@ pub fn precheck(start: &[u8], size: u64) -> Result<Vec<String>, String> {
         warnings.push("the file is not a whole number of pages: probably cut off, data may be missing".into());
     }
     Ok(warnings)
+}
+
+/// Whether the file may only be repaired with a password that was not given, or wrongly.
+pub fn locked(bytes: &[u8], password: Option<&str>) -> bool {
+    if database_password(bytes).is_some_and(|real| password != Some(real.as_str())) {
+        return true;
+    }
+    Database::open(bytes.to_vec(), password).is_err_and(|error| error.kind == ErrorKind::Password)
 }
 
 /// The lock file Access keeps next to an open database, if there is one.

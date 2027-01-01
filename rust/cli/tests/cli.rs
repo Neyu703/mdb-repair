@@ -456,6 +456,7 @@ fn asks_before_a_rebuild_that_loses_objects() {
     assert!(run.written, "{}", run.log);
     let run = fix("vbaV2003.mdb", fixture("vbaV2003.mdb"), "", rebuild_only, false);
     assert!(run.written, "{}", run.log);
+    assert_eq!(run.code, Ok(2));
     assert_eq!(run.engine.calls("CompactDatabase("), 0);
 }
 
@@ -610,8 +611,19 @@ fn keeps_the_password() {
     assert_eq!(code, Ok(0), "{log}");
     assert_eq!(engine.calls("NewPassword"), 0);
 
-    // Compacting dropped the password: it is set again
+    // A password of a file that is not encrypted: without the right one nothing is written
     let open = fixture("sample.mdb");
+    let mut guarded = open.clone();
+    for (i, byte) in [b'x', 0].iter().enumerate() {
+        guarded[0x42 + i] ^= byte;
+    }
+    for wrong in [None, Some("y")] {
+        let (code, _, engine) = fix_with("pw7", guarded.clone(), open.clone(), wrong, "", "out.mdb");
+        assert!(code.expect_err("locked").contains("password"));
+        assert_eq!(engine.calls("CompactDatabase("), 0);
+    }
+
+    // Compacting dropped the password: it is set again
     let (code, log, engine) = fix_with("pw2", open.clone(), open.clone(), Some("x"), "", "out.mdb");
     assert_eq!(code, Ok(0), "{log}");
     assert_eq!(engine.calls("NewPassword(, x)"), 1);

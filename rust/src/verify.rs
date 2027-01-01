@@ -55,6 +55,10 @@ fn fingerprints(database: &mut Database, table: &Table, columns: &[(String, Fiel
 pub fn differences(source: &mut Database, result: &mut Database) -> Vec<Difference> {
     let mut found = Vec::new();
     for name in source.table_names() {
+        // Notes of an earlier compact, which the next one does not keep
+        if name.eq_ignore_ascii_case("MSysCompactError") {
+            continue;
+        }
         let Ok(original) = source.table(&name) else { continue };
         let columns: Vec<(String, FieldType)> = original
             .columns

@@ -95,6 +95,14 @@ fn try_compact<O: Object>(
     for difference in &different {
         log(describe(difference));
     }
+    if different.is_empty() {
+        let names = original.table_names();
+        let rows: usize = names.iter().map(|name| row_count(original, name)).sum();
+        log(format!(
+            "every one of the {rows} rows in {} tables is in the result",
+            names.len()
+        ));
+    }
     let index = (!job.settings.no_index)
         .then(|| {
             let table = copy.table("STOERUNG").ok()?;
@@ -107,8 +115,9 @@ fn try_compact<O: Object>(
     }
     let mut dao = Dao::open(engine, text(result)?, job.password.filter(|_| protected))?;
     if let Some(index) = index {
+        let done = if job.settings.check { "would be" } else { "has been" };
         match mdb_core::rebuild::Target::create_index(&mut dao, "STOERUNG", &index) {
-            Ok(()) => log("the index Id on STOERUNG was missing and has been created".into()),
+            Ok(()) => log(format!("the index Id on STOERUNG was missing and {done} created")),
             Err(error) => log(format!("! the index Id on STOERUNG cannot be created ({error})")),
         }
     }
@@ -153,6 +162,9 @@ pub fn repair<O: Object>(
     confirm: &mut dyn FnMut(&str) -> bool,
     log: &mut dyn FnMut(String),
 ) -> Result<u8, String> {
+    if app::locked(&job.source, job.password) {
+        return Err("the database has a password and it was not given".into());
+    }
     let mut original = Database::open(job.source.clone(), job.password)
         .map_err(|error| format!("cannot read the file: {}", error.message))?;
     let extension = if original.ace { "accdb" } else { "mdb" };
@@ -173,8 +185,10 @@ pub fn repair<O: Object>(
     let (path, code) = match result {
         Some(result) => result,
         None => {
+            let mut objects_lost = false;
             if let (Some(lost), _) = check_objects(&mut original) {
                 let count = lost.forms + lost.reports + lost.macros + lost.modules;
+                objects_lost = count > 0;
                 let question = format!(
                     "Rebuilding loses {} forms, {} reports, {} macros and {} VBA modules. Go on?",
                     lost.forms, lost.reports, lost.macros, lost.modules
@@ -185,7 +199,7 @@ pub fn repair<O: Object>(
             }
             let rebuilt = job.work.join(format!("rebuilt.{extension}"));
             let incomplete = try_rebuild(engine, job, &mut original, &rebuilt, log)?;
-            (rebuilt, if incomplete { 2 } else { 0 })
+            (rebuilt, if incomplete || objects_lost { 2 } else { 0 })
         }
     };
     if job.settings.check {

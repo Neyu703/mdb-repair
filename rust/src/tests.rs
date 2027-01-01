@@ -411,3 +411,30 @@ fn never_asks_the_engine_for_an_odbc_link() {
     link_again(&mut target, &file, &mut report);
     assert_eq!((target.0, report.warnings.len()), (1, 2));
 }
+
+#[test]
+fn reads_the_database_password_of_the_header() {
+    use crate::header::database_password;
+
+    let path = |name: &str| format!("{}/{name}", env!("CARGO_MANIFEST_DIR"));
+    let sample = std::fs::read(path("../src/core/__fixtures__/sample.mdb")).expect("sample");
+    let jet3 = std::fs::read(path("tests/fixtures/testV1997.mdb")).expect("jet 3");
+    assert_eq!(database_password(&sample), None);
+    assert_eq!(database_password(&jet3), None);
+
+    // The stored bytes are hidden by XOR, so XOR on them sets a password
+    let mut locked = sample;
+    for (i, byte) in "Geh\u{e4}im".encode_utf16().flat_map(u16::to_le_bytes).enumerate() {
+        locked[0x42 + i] ^= byte;
+    }
+    assert_eq!(database_password(&locked).as_deref(), Some("Geh\u{e4}im"));
+    let mut locked = jet3;
+    for (i, byte) in b"pw".iter().enumerate() {
+        locked[0x42 + i] ^= byte;
+    }
+    assert_eq!(database_password(&locked).as_deref(), Some("pw"));
+
+    let encrypted = std::fs::read(path("tests/fixtures/db2013-enc.accdb")).expect("encrypted");
+    assert_eq!(database_password(&encrypted), None);
+    assert_eq!(database_password(&[]), None);
+}

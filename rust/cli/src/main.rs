@@ -88,7 +88,7 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
     use std::fs;
     use std::os::windows::fs::OpenOptionsExt;
 
-    use mdb_core::database::{Database, ErrorKind};
+    use mdb_core::database::Database;
     use mdb_rebuild::com;
     use mdb_rebuild::repair::{repair, Job};
 
@@ -105,20 +105,20 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
     }
 
     let mut password = options.password.clone();
-    let ace = loop {
-        match Database::open(bytes.clone(), password.as_deref()) {
-            Ok(database) => break database.ace,
-            Err(error) if error.kind == ErrorKind::Password && options.pause => {
-                println!("The database has a password. Enter it (empty cancels):");
-                let typed = com::hidden_line();
-                if typed.is_empty() {
-                    return Err("no password given".into());
-                }
-                password = Some(typed);
-            }
-            Err(error) => return Err(format!("cannot read the file: {}", error.message)),
+    while app::locked(&bytes, password.as_deref()) {
+        if !options.pause {
+            return Err("the database has a password: give the right one with --password".into());
         }
-    };
+        println!("The database has a password. Enter it (empty cancels):");
+        let typed = com::hidden_line();
+        if typed.is_empty() {
+            return Err("no password given".into());
+        }
+        password = Some(typed);
+    }
+    let ace = Database::open(bytes.clone(), password.as_deref())
+        .map_err(|error| format!("cannot read the file: {}", error.message))?
+        .ace;
     // DAO.DBEngine.36 comes with 32-bit Windows and only handles .mdb
     let engines: &[&str] = if ace {
         &["DAO.DBEngine.120"]
