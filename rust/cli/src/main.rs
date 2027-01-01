@@ -94,14 +94,13 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
 
     let bytes = fs::read(source).map_err(|error| format!("cannot read the file: {error}"))?;
     let mut warnings = app::precheck(&bytes, bytes.len() as u64)?;
+    let mut lock = 0;
     if app::lock_file(source).is_some() {
         // Sharing nothing fails while another program has the file open
         let alone = fs::OpenOptions::new().read(true).share_mode(0).open(source).is_ok();
-        warnings.push(if alone {
-            "a lock file exists but nothing has the database open: probably left over after a crash".into()
-        } else {
-            "the database is open right now: the copy is a snapshot, later entries are missing".into()
-        });
+        let (warning, code) = app::lock_state(alone);
+        warnings.push(warning.into());
+        lock = code;
     }
 
     let mut password = options.password.clone();
@@ -170,5 +169,5 @@ fn one(options: &app::Options, source: &std::path::Path) -> Result<u8, String> {
     let path = full.with_extension("log");
     fs::write(&path, lines.join("\r\n")).map_err(|error| format!("cannot write the log: {error}"))?;
     println!("\nLog: {}", path.display());
-    outcome
+    outcome.map(|code| app::worst(&[code, lock]))
 }

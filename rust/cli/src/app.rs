@@ -220,6 +220,21 @@ pub fn summary(report: &Report) -> Vec<String> {
     lines
 }
 
+/// What a lock file means for the run: the warning, and 2 when the copy misses later entries.
+pub fn lock_state(alone: bool) -> (&'static str, u8) {
+    if alone {
+        (
+            "a lock file exists but nothing has the database open: probably left over after a crash",
+            0,
+        )
+    } else {
+        (
+            "the database is open right now: the copy is a snapshot, later entries are missing",
+            2,
+        )
+    }
+}
+
 /// Of several files, the failure counts before the loss.
 pub fn worst(codes: &[u8]) -> u8 {
     [1, 2].into_iter().find(|code| codes.contains(code)).unwrap_or(0)

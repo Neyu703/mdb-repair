@@ -680,3 +680,11 @@ fn counts_dropped_records() {
     assert_eq!(nothing_dropped(2, 2), Ok(()));
     assert!(nothing_dropped(0, 3).expect_err("dropped").contains("3 damaged"));
 }
+
+#[test]
+fn counts_a_snapshot_of_an_open_database_as_incomplete() {
+    assert_eq!(mdb_rebuild::app::lock_state(true).1, 0);
+    let (warning, code) = mdb_rebuild::app::lock_state(false);
+    assert!(warning.contains("snapshot"));
+    assert_eq!(code, 2);
+}

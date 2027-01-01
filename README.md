@@ -104,7 +104,7 @@ A Windows program in Rust (`rust/cli/`) that does what the script does. It compa
 .\mdb-rebuild-64.exe 'D:\Data\STOER2000.mdb' --target D:\Repaired
 ```
 
-Started without arguments it lists the databases next to it; files and folders can also be dragged onto it. Options: `--check` (write only a log), `--rebuild` (do not compact), `--no-index`, `--target <folder>`, `--password <word>` (asked hidden when missing), `--no-pause`, `--help`. The result is `<name>_repaired` with a `.log` next to it. Exit code 0 means everything arrived, 2 that something is missing, 1 that it failed.
+Started without arguments it lists the databases next to it; files and folders can also be dragged onto it. Options: `--check` (write only a log), `--rebuild` (do not compact), `--no-index`, `--target <folder>`, `--password <word>` (asked hidden when missing), `--no-pause`, `--help`. The result is `<name>_repaired` with a `.log` next to it. Exit code 0 means everything arrived, 2 that something is missing (also when another program had the database open, so the copy is a snapshot), 1 that it failed.
 
 Use the build that matches the installed Access engine: `mdb-rebuild-32.exe` for 32-bit Office or for `.mdb` with only what Windows brings, `mdb-rebuild-64.exe` for 64-bit Office. `.accdb` needs Access or the "Microsoft Access Database Engine".
 
