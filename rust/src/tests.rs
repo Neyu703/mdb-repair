@@ -361,3 +361,53 @@ fn names_links_without_a_source() {
     );
     assert_eq!(unlinked(vec!["B".to_owned()], &[link]), None);
 }
+
+/// Only counts the links it is asked for.
+struct Links(usize);
+
+impl crate::rebuild::Target for Links {
+    fn create_table(&mut self, _: &str, _: &[crate::rebuild::Field]) -> Result<(), String> {
+        Ok(())
+    }
+    fn add_row(&mut self, _: &[Stored]) -> Result<(), String> {
+        Ok(())
+    }
+    fn finish_table(&mut self) -> Result<(), String> {
+        Ok(())
+    }
+    fn create_index(&mut self, _: &str, _: &crate::database::Index) -> Result<(), String> {
+        Ok(())
+    }
+    fn create_relation(&mut self, _: &crate::database::Relation) -> Result<(), String> {
+        Ok(())
+    }
+    fn create_query(&mut self, _: &crate::database::Query) -> Result<(), String> {
+        Ok(())
+    }
+    fn set_property(&mut self, _: &str, _: Option<&str>, _: &crate::database::Property) -> Result<(), String> {
+        Ok(())
+    }
+    fn link_table(&mut self, _: &crate::database::LinkedTable) -> Result<(), String> {
+        self.0 += 1;
+        Ok(())
+    }
+}
+
+#[test]
+fn never_asks_the_engine_for_an_odbc_link() {
+    use crate::database::linked_table;
+    use crate::rebuild::{link_again, Report};
+
+    let mut target = Links(0);
+    let mut report = Report::default();
+    for connect in ["DSN=missing", "odbc;DSN=missing"] {
+        let link = linked_table("SERVER", connect, "", "dbo.T", true).expect("link");
+        link_again(&mut target, &link, &mut report);
+    }
+    assert_eq!(target.0, 0);
+    assert!(report.unlinked && report.warnings[0].contains("ODBC table SERVER (dbo.T)"));
+    // A file link is created as before
+    let file = linked_table("A", "", "d.mdb", "A", false).expect("link");
+    link_again(&mut target, &file, &mut report);
+    assert_eq!((target.0, report.warnings.len()), (1, 2));
+}

@@ -311,6 +311,26 @@ fn settings(table: &Table) -> Vec<(Option<String>, Property)> {
     settings
 }
 
+/// Creating an ODBC link contacts the server, and without a working data source the driver asks in a dialog.
+/// So those are only named.
+pub(crate) fn link_again(target: &mut dyn Target, link: &LinkedTable, report: &mut Report) {
+    let problem = if link.connect.to_ascii_uppercase().starts_with("ODBC;") {
+        format!(
+            "ODBC table {} ({}) is not linked again, that could open a dialog: link it in Access",
+            link.name, link.source
+        )
+    } else if let Err(error) = target.link_table(link) {
+        format!(
+            "linked table {} not linked to {} in {} ({error})",
+            link.name, link.source, link.location
+        )
+    } else {
+        return;
+    };
+    report.unlinked = true;
+    report.warnings.push(problem);
+}
+
 /// The warning about linked tables whose entry names no source.
 pub(crate) fn unlinked(mut names: Vec<String>, links: &[LinkedTable]) -> Option<String> {
     names.retain(|name| !links.iter().any(|link| link.name == *name));
@@ -394,13 +414,7 @@ pub fn rebuild(
     let links = database.linked_tables();
     let all = linked_tables(database);
     for link in &links {
-        if let Err(error) = target.link_table(link) {
-            report.unlinked = true;
-            report.warnings.push(format!(
-                "linked table {} not linked to {} in {} ({error})",
-                link.name, link.source, link.location
-            ));
-        }
+        link_again(target, link, &mut report);
     }
     let nameless = unlinked(all, &links);
     report.unlinked |= nameless.is_some();
