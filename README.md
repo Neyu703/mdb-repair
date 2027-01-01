@@ -8,20 +8,22 @@ The [browser diagnosis](https://neyu703.github.io/mdb-repair/) checks the file i
 
 - **File header** (also for unreadable files): Jet 3 to ACE 16, truncated file, 2 GB limit, password or encryption, not an Access file.
 - **Tables:** read every row, compare it with the table header, read errors explained in plain words.
-- **Columns** (thorough): narrow down the broken column on read errors, unknown types.
+- **Columns** (thorough): count the unreadable values per column, unknown types.
 - **Keys** (thorough): duplicate or empty values in AutoNumber and ID columns, a typical cause of broken indexes.
 - **Values** (thorough): impossible dates, garbled text in text columns.
 - **Objects:** queries, forms, reports, macros, VBA and relationships from `MSysObjects`/`MSysRelationships`, linked tables, `~TMP` leftovers.
 - **Names:** reserved words, special characters, duplicate table and column names.
 - **Incident program:** whether `STOERUNG` has the column `ID` for the index `Id`. The browser cannot read indexes themselves.
 
-Findings can be filtered by error, warning and note, tables searched, and the report downloaded or copied as text or JSON. The readable rows can be downloaded per table as CSV or all together as ZIP, and for encrypted databases (Access 2010 and later) the page asks for the password. The file is neither uploaded nor changed; it is read in a web worker, table by table. Every module lives in `src/core/checks/`; new checks go there plus into `CHECK_IDS`/`CHECK_INFO` (`src/core/report.ts`).
+Findings can be filtered by error, warning and note, tables searched, and the report downloaded or copied as text or JSON. The readable rows can be downloaded per table as CSV or all together as ZIP, and for encrypted databases (Jet and Access 2007 or newer) the page asks for the password. The file is neither uploaded nor changed; it is read in a web worker, table by table.
 
-For development run `pnpm install --frozen-lockfile` and `pnpm dev` in the project folder. `pnpm test` checks diagnosis, state and UI, among other things against the synthetic test database `src/core/__fixtures__/sample.mdb` (rebuild it with `scripts/make-fixture.ps1`, needs Access on Windows). `pnpm build` puts the static page and the script into `site/`, see [Deployment](#deployment). Styling comes from the private library `react-lib`, so `pnpm install` needs read access to it; without it only the script and the finished page in `site/` can be used.
+The engine is written in Rust and runs as WebAssembly: reading comes from the crate [jetdb](https://crates.io/crates/jetdb), wrapped in `rust/src/database.rs`, the checks are in `rust/src/checks.rs`. A new check goes there plus into `CHECK_IDS`/`CHECK_INFO` (`src/core/report.ts`). On the same test files it checks 20 to 30 times faster than the former JavaScript reader (836 MB: about 8 seconds instead of 4 minutes) and gets more rows out of damaged files.
+
+For development install [Rust](https://rustup.rs) once with `rustup target add wasm32-unknown-unknown` and `cargo install wasm-bindgen-cli --version 0.2.131` (no administrator rights needed), then run `pnpm install --frozen-lockfile` and `pnpm dev` in the project folder. `pnpm test` checks diagnosis, state and UI (the engine itself is tested with `cargo test` in `rust/`), among other things against the synthetic test database `src/core/__fixtures__/sample.mdb` (rebuild it with `scripts/make-fixture.ps1`, needs Access on Windows). `pnpm build` puts the static page and the script into `site/`, see [Deployment](#deployment). Styling comes from the private library `react-lib`, so `pnpm install` needs read access to it; without it only the script and the finished page in `site/` can be used.
 
 ## Languages (i18n)
 
-The page is available in English and German and switches with the language control in the header. The first visit follows the browser language (fallback English); the choice is stored in `localStorage` and also sets `<html lang>` and the page title. The check engine (`src/core`, runs in the worker) never contains display text: it returns message keys plus values (`src/core/message.ts`), and the UI renders them in the chosen language. The text export and the JSON export use the chosen language too; the JSON additionally keeps the message keys and a `language` field.
+The page is available in English and German and switches with the language control in the header. The first visit follows the browser language (fallback English); the choice is stored in `localStorage` and also sets `<html lang>` and the page title. The check engine (`rust/`, runs in the worker) never contains display text: it returns message keys plus values (`rust/src/message.rs`, typed in `src/core/message.ts`), and the UI renders them in the chosen language. The text export and the JSON export use the chosen language too; the JSON additionally keeps the message keys and a `language` field.
 
 - Translations live in `src/i18n/en.json` and `src/i18n/de.json` (flat keys, plurals as `_one`/`_other`). English is the source: the key type is derived from `en.json`, so a missing key fails the type check, and a test compares the key sets and placeholders of both files.
 - To add a language: copy `en.json` to `<code>.json`, translate it, and register it in `LANGUAGES` and the resources in `src/i18n/index.ts`.

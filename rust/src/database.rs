@@ -1,0 +1,356 @@
+//! The only module that knows the reading library (jetdb, MIT OR Apache-2.0). Everything else works on the
+//! types below, so the library can be replaced or forked without touching the checks.
+
+use std::io::Cursor;
+
+use jetdb::{
+    calculated_column_types, encoding::decode_text, find_row, read_catalog, read_complex_column, read_table_def,
+    CatalogEntry, ColumnType, ComplexColumn, ComplexKind, ComplexValues, FileError, ObjectType, PageReader,
+    RowPosition, TableDef, TableRows, Value,
+};
+use serde_json::json;
+
+use crate::text::base64;
+
+/// SYSTEM bits of MSysObjects.Flags.
+const SYSTEM_FLAGS: u32 = 0x8000_0002;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    Byte,
+    Integer,
+    Long,
+    BigInt,
+    DateTime,
+    Text,
+    Memo,
+    Ole,
+    Complex,
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cell {
+    Null,
+    Bool(bool),
+    Integer(i64),
+    Float(f32),
+    Double(f64),
+    /// Days since 30.12.1899.
+    DateTime(f64),
+    /// Also money, decimals and GUIDs, which stay strings so no digit is lost.
+    Text(String),
+    Binary(Vec<u8>),
+}
+
+pub struct Column {
+    pub name: String,
+    pub kind: Kind,
+    /// Bytes, as stored.
+    pub size: u16,
+    pub auto_number: bool,
+}
+
+pub struct Table {
+    pub name: String,
+    pub columns: Vec<Column>,
+    /// Row count stored in the table header.
+    pub header_rows: u32,
+    definition: TableDef,
+    /// For each shown column its index in the definition.
+    order: Vec<usize>,
+    /// Same order as `order`; set for attachment and multi-value columns.
+    complex: Vec<Option<ComplexColumn>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ErrorKind {
+    PageMissing,
+    OutOfRange,
+    PageType,
+    Definition,
+    Version,
+    Password,
+    Encryption,
+    Unknown,
+}
+
+#[derive(Clone, Debug)]
+pub struct ReadError {
+    pub kind: ErrorKind,
+    pub message: String,
+}
+
+impl From<FileError> for ReadError {
+    fn from(error: FileError) -> Self {
+        let kind = match error {
+            FileError::PageOutOfRange { .. } => ErrorKind::PageMissing,
+            FileError::Io(_) | FileError::FileTooSmall { .. } => ErrorKind::OutOfRange,
+            FileError::InvalidRow { .. } => ErrorKind::PageType,
+            FileError::InvalidUsageMap { .. } | FileError::InvalidTableDef { .. } => ErrorKind::Definition,
+            FileError::Format(_) => ErrorKind::Version,
+            FileError::PasswordRequired | FileError::InvalidPassword => ErrorKind::Password,
+            FileError::UnsupportedEncryption { .. } => ErrorKind::Encryption,
+            _ => ErrorKind::Unknown,
+        };
+        Self {
+            kind,
+            message: error.to_string(),
+        }
+    }
+}
+
+/// Whether the null mask at the end of a row says it stores a value for the column with this number.
+pub(crate) fn is_stored(row: &[u8], count_size: usize, number: usize) -> bool {
+    let columns = row
+        .iter()
+        .take(count_size)
+        .rev()
+        .fold(0usize, |sum, byte| sum * 256 + usize::from(*byte));
+    let mask = row
+        .len()
+        .checked_sub(columns.div_ceil(8))
+        .map_or(&[][..], |start| &row[start..]);
+    mask.get(number / 8).is_some_and(|byte| byte & (1 << (number % 8)) != 0)
+}
+
+pub(crate) fn plain(cell: Cell) -> serde_json::Value {
+    match cell {
+        Cell::Null => serde_json::Value::Null,
+        Cell::Bool(v) => v.into(),
+        Cell::Integer(v) => v.into(),
+        Cell::Float(v) => v.into(),
+        Cell::Double(v) | Cell::DateTime(v) => v.into(),
+        Cell::Text(v) => v.into(),
+        Cell::Binary(v) => base64(&v).into(),
+    }
+}
+
+/// Attachments and multiple values as JSON text, the content of files in Base64. Values that cannot be read
+/// leave the number that stands for them.
+pub(crate) fn complex_cell(values: Result<ComplexValues, FileError>, number: i32) -> Cell {
+    let of = |value: &Value| plain(cell(value.clone()));
+    let items: Vec<serde_json::Value> = match values {
+        Ok(ComplexValues::MultiValue(values)) => values.iter().map(of).collect(),
+        Ok(ComplexValues::Attachment(files)) => files
+            .iter()
+            .map(|file| json!({ "name": of(&file.name), "type": of(&file.file_type), "data": of(&file.data) }))
+            .collect(),
+        _ => return Cell::Integer(number.into()),
+    };
+    Cell::Text(serde_json::Value::from(items).to_string())
+}
+
+pub struct Database {
+    reader: PageReader,
+    catalog: Vec<CatalogEntry>,
+}
+
+pub(crate) fn kind(column: ColumnType) -> Kind {
+    match column {
+        ColumnType::Byte => Kind::Byte,
+        ColumnType::Int => Kind::Integer,
+        ColumnType::Long => Kind::Long,
+        ColumnType::BigInt => Kind::BigInt,
+        ColumnType::Timestamp => Kind::DateTime,
+        ColumnType::Text => Kind::Text,
+        ColumnType::Memo => Kind::Memo,
+        ColumnType::Ole => Kind::Ole,
+        ColumnType::ComplexType => Kind::Complex,
+        _ => Kind::Other,
+    }
+}
+
+pub(crate) fn cell(value: Value) -> Cell {
+    match value {
+        Value::Bool(v) => Cell::Bool(v),
+        Value::Byte(v) => Cell::Integer(v.into()),
+        Value::Int(v) => Cell::Integer(v.into()),
+        Value::Long(v) => Cell::Integer(v.into()),
+        Value::BigInt(v) => Cell::Integer(v),
+        Value::Float(v) => Cell::Float(v),
+        Value::Double(v) => Cell::Double(v),
+        Value::Timestamp(v) => Cell::DateTime(v),
+        Value::Binary(v) => Cell::Binary(v),
+        Value::Text(v) | Value::Money(v) | Value::Numeric(v) | Value::Guid(v) | Value::DateTimeExtended(v) => {
+            Cell::Text(v)
+        }
+        _ => Cell::Null,
+    }
+}
+
+impl Database {
+    /// Fails when the file is no readable Access database.
+    pub fn open(bytes: Vec<u8>, password: Option<&str>) -> Result<Self, ReadError> {
+        let mut reader = PageReader::open_reader_with_password(Cursor::new(bytes), password)?;
+        let catalog = read_catalog(&mut reader)?;
+        if catalog.is_empty() {
+            return Err(ReadError {
+                kind: ErrorKind::Definition,
+                message: "the object catalog is empty".into(),
+            });
+        }
+        Ok(Self { reader, catalog })
+    }
+
+    fn tables(&self) -> impl Iterator<Item = &CatalogEntry> {
+        self.catalog
+            .iter()
+            .filter(|entry| entry.object_type == ObjectType::Table)
+    }
+
+    /// The tables of the user, in catalog order.
+    pub fn table_names(&self) -> Vec<String> {
+        self.tables()
+            .filter(|entry| entry.flags & SYSTEM_FLAGS == 0)
+            .map(|entry| entry.name.clone())
+            .collect()
+    }
+
+    pub fn has_table(&self, name: &str) -> bool {
+        self.tables().any(|entry| entry.name == name)
+    }
+
+    pub fn table(&mut self, name: &str) -> Result<Table, ReadError> {
+        let page = self
+            .tables()
+            .find(|entry| entry.name == name)
+            .map(|entry| entry.table_page)
+            .ok_or_else(|| ReadError {
+                kind: ErrorKind::Definition,
+                message: format!("table not found: {name}"),
+            })?;
+        let definition = read_table_def(&mut self.reader, name, page)?;
+        // The order Access shows, without the columns it keeps to itself (every column of a system table is one)
+        let mut order: Vec<usize> = (0..definition.columns.len())
+            .filter(|&i| !definition.columns[i].is_hidden())
+            .collect();
+        if order.is_empty() {
+            order = (0..definition.columns.len()).collect();
+        }
+        order.sort_by_key(|&i| definition.columns[i].display_index);
+        let mut columns = Vec::with_capacity(order.len());
+        let mut complex = Vec::with_capacity(order.len());
+        let mut shown = Vec::with_capacity(order.len());
+        for &index in &order {
+            let c = &definition.columns[index];
+            // A complex column whose hidden tables are damaged keeps its number as the value
+            let values = read_complex_column(&mut self.reader, &self.catalog, &definition, c).unwrap_or(None);
+            // The history of a memo column is bookkeeping, the memo itself is a column of its own
+            if values.as_ref().is_some_and(|v| v.kind() == ComplexKind::VersionHistory) {
+                continue;
+            }
+            columns.push(Column {
+                name: c.name.clone(),
+                kind: kind(c.col_type),
+                size: c.col_size,
+                auto_number: c.is_auto_number(),
+            });
+            shown.push(index);
+            complex.push(values);
+        }
+        Ok(Table {
+            name: name.to_owned(),
+            columns,
+            header_rows: definition.num_rows,
+            definition,
+            order: shown,
+            complex,
+        })
+    }
+
+    /// Hands every readable row to `visit`, together with the indexes of the columns whose value is there but
+    /// cannot be read. Returns the first page error, if any; the pages after it are still read.
+    /// `visit` returns false to stop.
+    pub fn for_each_row(
+        &mut self,
+        table: &Table,
+        mut visit: impl FnMut(Vec<Cell>, &[usize]) -> bool,
+    ) -> Option<ReadError> {
+        let definition = &table.definition;
+        let calculated = calculated_column_types(&mut self.reader, definition);
+        let mut rows = TableRows::new(definition, &calculated);
+        let mut first_error = None;
+        loop {
+            match rows.next_row(&mut self.reader) {
+                Ok(None) => return first_error,
+                Ok(Some(mut row)) => {
+                    let lost = self.repair_values(table, row.position, &mut row.values);
+                    let cells = table
+                        .order
+                        .iter()
+                        .zip(&table.complex)
+                        .map(|(&index, complex)| {
+                            let value = std::mem::replace(&mut row.values[index], Value::Null);
+                            match (complex, value) {
+                                (Some(complex), Value::Long(number)) => {
+                                    complex_cell(complex.values(&mut self.reader, number), number)
+                                }
+                                (_, value) => cell(value),
+                            }
+                        })
+                        .collect();
+                    if !visit(cells, &lost) {
+                        return first_error;
+                    }
+                }
+                Err(error) => {
+                    first_error.get_or_insert_with(|| error.into());
+                    let next = RowPosition {
+                        page: rows.position().page + 1,
+                        row: 0,
+                    };
+                    rows = TableRows::new(definition, &calculated).starting_at(next);
+                }
+            }
+        }
+    }
+
+    /// The reader turns a value it cannot decode into NULL; the row's null mask tells the two apart. Fixed-length
+    /// text, which the reader does not decode, is filled in here. Returns the shown columns whose value is lost.
+    fn repair_values(&mut self, table: &Table, position: RowPosition, values: &mut [Value]) -> Vec<usize> {
+        let definition = &table.definition;
+        let suspects: Vec<(usize, usize)> = table
+            .order
+            .iter()
+            .enumerate()
+            .filter(|&(_, &index)| {
+                let column_type = definition.columns[index].col_type;
+                matches!(values[index], Value::Null)
+                    && matches!(column_type, ColumnType::Text | ColumnType::Memo | ColumnType::Ole)
+            })
+            .map(|(shown, &index)| (shown, index))
+            .collect();
+        if suspects.is_empty() {
+            return Vec::new();
+        }
+        // A row that was just read is there; an empty one stores nothing
+        let row = self.row_bytes(definition, position).unwrap_or_default();
+        let encoding = self.reader.text_encoding();
+        let count_size = if self.reader.header().version.is_jet3() { 1 } else { 2 };
+        let mut lost = Vec::new();
+        for (shown, index) in suspects {
+            let column = &definition.columns[index];
+            if !is_stored(&row, count_size, usize::from(column.col_num)) {
+                continue;
+            }
+            let start = count_size + usize::from(column.fixed_offset);
+            let fixed = (column.is_fixed && column.col_type == ColumnType::Text)
+                .then(|| row.get(start..start + usize::from(column.col_size)))
+                .flatten()
+                .and_then(|bytes| decode_text(bytes, encoding).ok());
+            match fixed {
+                Some(text) => values[index] = Value::Text(text),
+                None => lost.push(shown),
+            }
+        }
+        lost
+    }
+
+    fn row_bytes(&mut self, definition: &TableDef, position: RowPosition) -> Option<Vec<u8>> {
+        let page = *definition.data_pages.get(position.page as usize)?;
+        let data = self.reader.read_page_copy(page).ok()?;
+        let (start, size) = find_row(self.reader.format(), &data, page, position.row).ok()?;
+        data.get(start..start + size).map(<[u8]>::to_vec)
+    }
+}

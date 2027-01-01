@@ -9,3 +9,9 @@ dist/
 coverage/
 # synthetic test database built by scripts/make-fixture.ps1
 !src/core/__fixtures__/sample.mdb
+# test databases of the Rust engine, see rust/tests/fixtures/NOTICE.md
+!rust/tests/fixtures/*.mdb
+!rust/tests/fixtures/*.accdb
+# Rust build output
+rust/target/
+src/wasm/pkg/

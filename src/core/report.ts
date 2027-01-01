@@ -46,7 +46,7 @@ export type Finding = {
   column?: string;
 };
 
-/** What the file header says, read before mdb-reader opens the file. */
+/** What the file header says, read before the database is opened. */
 export type FileFacts = {
   /** "Jet 3 (Access 97)", "Jet 4 (Access 2000–2003)", "ACE 12 (Access 2007)", …; null when the header is unknown. */
   format: string | null;
@@ -127,8 +127,8 @@ export type ExportedTable = {
   /** Rows written to the CSV file. */
   rows: number;
   headerRows: number;
-  /** Columns left out because they cannot be read. */
-  dropped: string[];
+  /** Columns with values that cannot be read; their cells are empty. */
+  damaged: string[];
   /** Not even the table definition could be read, so there is no file. */
   unreadable: boolean;
 };
@@ -146,10 +146,4 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2 
 /** Errors first, then warnings, then infos; stable within a severity. */
 export function sortFindings(findings: Finding[]): Finding[] {
   return [...findings].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
-}
-
-/** Any error finding makes the file damaged; warnings and infos do not. "Rescuable" needs the tables check, it is the one that reads every row. */
-export function verdictOf(findings: Finding[], checks: CheckId[]): Verdict {
-  if (findings.some(({ severity }) => severity === "error")) return "damaged";
-  return checks.includes("tables") ? "rescuable" : "unchecked";
 }

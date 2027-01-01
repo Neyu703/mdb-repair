@@ -15,7 +15,7 @@ const exported = (overrides: Partial<ExportedTable> = {}): ExportedTable => ({
   name: "STOERUNG",
   rows: 3,
   headerRows: 3,
-  dropped: [],
+  damaged: [],
   unreadable: false,
   ...overrides,
 });
@@ -61,10 +61,10 @@ describe("row export", () => {
     reply(0, {
       exported: {
         download: null,
-        tables: [exported({ rows: 1, dropped: ["TEXT"] }), exported({ name: "ARCHIV", rows: 2 }), exported({ name: "X", unreadable: true })],
+        tables: [exported({ rows: 1, damaged: ["TEXT"] }), exported({ name: "ARCHIV", rows: 2 }), exported({ name: "X", unreadable: true })],
       },
     });
-    expect(screen.getByText("STOERUNG: 1 of 3 rows exported. Unreadable columns left out: TEXT.")).toBeInTheDocument();
+    expect(screen.getByText("STOERUNG: 1 of 3 rows exported. Values that cannot be read are empty in: TEXT.")).toBeInTheDocument();
     expect(screen.getByText("ARCHIV: 2 of 3 rows exported.")).toBeInTheDocument();
     expect(screen.getByText("X: not readable, no file.")).toBeInTheDocument();
 
