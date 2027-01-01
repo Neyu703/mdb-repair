@@ -294,9 +294,22 @@ fn links_tables_again() {
     assert!(target.links.contains(&link));
     assert!(!warned(&report, "linked"));
 
+    assert!(!report.unlinked);
+
     let (_, report) = run(fixture("cases.mdb"), &["link"]);
+    assert!(report.unlinked);
     assert!(
         warned(&report, "linked table FERN not linked to REMOTE in linked.mdb"),
         "{report:#?}"
     );
+}
+
+#[test]
+fn counts_a_missing_link_as_a_loss() {
+    assert!(Report::default().complete());
+    let report = Report {
+        unlinked: true,
+        ..Report::default()
+    };
+    assert!(!report.complete());
 }

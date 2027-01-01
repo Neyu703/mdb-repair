@@ -83,17 +83,20 @@ pub struct Report {
     pub tables: Vec<TableResult>,
     /// Everything that differs from the original and is not a lost row.
     pub warnings: Vec<String>,
+    /// A linked table is missing in the new file.
+    pub unlinked: bool,
 }
 
 impl Report {
-    /// Whether every table arrived with every row and value.
+    /// Whether every table arrived with every row and value, and every link.
     pub fn complete(&self) -> bool {
-        self.tables.iter().all(|table| {
-            table.error.is_none()
-                && table.rejected == 0
-                && table.damaged.is_empty()
-                && table.written >= table.header_rows as usize
-        })
+        !self.unlinked
+            && self.tables.iter().all(|table| {
+                table.error.is_none()
+                    && table.rejected == 0
+                    && table.damaged.is_empty()
+                    && table.written >= table.header_rows as usize
+            })
     }
 }
 
@@ -391,13 +394,16 @@ pub fn rebuild(
     let all = linked_tables(database);
     for link in &links {
         if let Err(error) = target.link_table(link) {
+            report.unlinked = true;
             report.warnings.push(format!(
                 "linked table {} not linked to {} in {} ({error})",
                 link.name, link.source, link.location
             ));
         }
     }
-    report.warnings.extend(unlinked(all, &links));
+    let nameless = unlinked(all, &links);
+    report.unlinked |= nameless.is_some();
+    report.warnings.extend(nameless);
     if let (Some(lost), _) = check_objects(database) {
         let gone: Vec<String> = [
             (lost.forms, "forms"),
